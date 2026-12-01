@@ -6,6 +6,9 @@
   "name": "tech-study-lab-web",
   "compatibility_date": "2025-01-09",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public", "enable_weak_ref"],
+  // 公開 URL は workers.dev で Access が保護する。プレビュー URL は Access の対象外になり得るため無効にする（ADR-0026）。
+  "workers_dev": true,
+  "preview_urls": false,
   // OpenNext 時代に本番 Worker へ登録した DOQueueHandler の作成・削除履歴。外部履歴なので削除しない。
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] },

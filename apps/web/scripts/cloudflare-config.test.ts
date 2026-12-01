@@ -58,6 +58,12 @@ describe('Web Worker configuration', () => {
     expect(config.services ?? []).toEqual([])
   })
 
+  it('keeps the production workers.dev URL and disables preview URLs [ADR-0026]', () => {
+    // 未指定だと Cloudflare の既定値に委ねるため、本番（トップレベル）でも明示する。
+    expect(config.workers_dev).toBe(true)
+    expect(config.preview_urls).toBe(false)
+  })
+
   it('keeps the registered Durable Object migration history', () => {
     expect(config.migrations).toEqual(productionMigrations)
   })
