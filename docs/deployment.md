@@ -32,6 +32,8 @@
 
 API Worker は本番・検証の config（`apps/api/wrangler.toml`・`apps/api/wrangler.test.jsonc`）で `workers_dev = true`（Web が呼ぶ公開 URL）と `preview_urls = false` を明示し、GitHub Actions のリリースはどちらかが違えば変更前に停止する（[ADR-0025](./adr/0025-api-preview-urls-disabled.md)）。
 
+Web Worker も `apps/web/wrangler.jsonc` の本番（トップレベル）と検証（`env.edge`）の両方で `workers_dev: true`（Access で保護する公開 URL）と `preview_urls: false` を明示する。生成される `dist/server/wrangler.json` にも同じ値が入り、Web の deploy コマンドと GitHub Actions のリリースは、どちらかが違うか未指定なら変更前に停止する（[ADR-0026](./adr/0026-web-preview-urls-disabled.md)）。
+
 ## ローカル開発
 
 1. `pnpm install`
@@ -94,7 +96,7 @@ API 削除後に旧 Web へ rollback する場合は、先に `InternalApi` を�
 1. **マイグレーション適用**：`pnpm --filter @tsl/api exec wrangler d1 migrations apply tech-study-lab --remote`
 2. **content sync**：`pnpm --filter @tsl/api content:sync:remote`（`content/` → D1 upsert。「content の同期と開発用 seed」）
 3. **api デプロイ**：`pnpm --filter @tsl/api run deploy --var WEB_ORIGIN:<web-public-url> --var ACCESS_ISSUER:<access-issuer> --var ACCESS_AUDIENCE:<access-audience>`。3 値は**毎回すべて**この deploy 実行時だけ明示指定し、Git や `.env` には保存しない。値を省いた bare deploy は禁止する。Wrangler がローカルまたは不完全な vars へ置き換えると、Access は fail closed となり、CORS も失敗し得る。`pnpm deploy` は pnpm 自身のコマンドと衝突するため、package script は必ず `run deploy` で起動し、引数前に追加の `--` を置かない。
-4. **web デプロイ**：`NEXT_PUBLIC_API_BASE_URL=<api-public-url> pnpm --filter @tsl/web run deploy` を実行する。このコマンドは `CLOUDFLARE_ENV` を外して Vinext の production build を行い、生成された `dist/server/wrangler.json` の Worker 名 `tech-study-lab-web`、Service Binding がないこと、`DOQueueHandler` の `v1`/`v2` migration 履歴を検査してから、その生成 config を明示して `wrangler deploy` する。`NEXT_PUBLIC_API_BASE_URL` は build 時に Client bundle へ埋め込まれるため、本番 API の公開 URL を毎回指定する。ブラウザが別環境の API へ解答を送らないよう、URL の Worker 名がデプロイ先の API と一致することを build 前に検査する（「環境変数・バインディング一覧」）。通常の手動反映は build と upload を続けて実行する。追加引数は `--dry-run` と、「GitHub Actions による環境別リリース」の成果物分離用の `--prepare-only` / `--upload-only`（同時指定不可）に限定し、CLI による Worker 名・config・env の上書きを防ぐ。
+4. **web デプロイ**：`NEXT_PUBLIC_API_BASE_URL=<api-public-url> pnpm --filter @tsl/web run deploy` を実行する。このコマンドは `CLOUDFLARE_ENV` を外して Vinext の production build を行い、生成された `dist/server/wrangler.json` の Worker 名 `tech-study-lab-web`、Service Binding がないこと、`DOQueueHandler` の `v1`/`v2` migration 履歴、`workers_dev: true`、`preview_urls: false`（ADR-0026）を検査してから、その生成 config を明示して `wrangler deploy` する。`NEXT_PUBLIC_API_BASE_URL` は build 時に Client bundle へ埋め込まれるため、本番 API の公開 URL を毎回指定する。ブラウザが別環境の API へ解答を送らないよう、URL の Worker 名がデプロイ先の API と一致することを build 前に検査する（「環境変数・バインディング一覧」）。通常の手動反映は build と upload を続けて実行する。追加引数は `--dry-run` と、「GitHub Actions による環境別リリース」の成果物分離用の `--prepare-only` / `--upload-only`（同時指定不可）に限定し、CLI による Worker 名・config・env の上書きを防ぐ。
 
 順序の根拠：**スキーマ → データ → API → 画面** の順なら、各ステップの完了時点で稼働中の旧バージョンが壊れない（マイグレーションが追加中心の後方互換であることが前提。ADR-0011）。
 

@@ -24,6 +24,8 @@ const productionConfig = {
     { tag: 'v1', new_sqlite_classes: ['DOQueueHandler'] },
     { tag: 'v2', deleted_classes: ['DOQueueHandler'] },
   ],
+  workers_dev: true,
+  preview_urls: false,
 }
 const edgeConfig = {
   name: 'tech-study-lab-web-test',
@@ -266,6 +268,29 @@ describe('Web deploy command', () => {
     expect(result.invocation).toBeUndefined()
     expect(result.stderr).toContain('generated config does not match')
   })
+
+  it.each([
+    { script: 'deploy' as const, field: 'preview_urls', value: true },
+    { script: 'deploy' as const, field: 'preview_urls', value: undefined },
+    { script: 'deploy' as const, field: 'workers_dev', value: false },
+    { script: 'deploy' as const, field: 'workers_dev', value: undefined },
+    { script: 'deploy:edge' as const, field: 'preview_urls', value: undefined },
+    { script: 'deploy:edge' as const, field: 'workers_dev', value: undefined },
+  ])(
+    'rejects $script with $field set to $value before invoking Wrangler [ADR-0026]',
+    ({ script, field, value }) => {
+      const config = {
+        ...(script === 'deploy' ? productionConfig : edgeConfig),
+        [field]: value,
+      }
+      // JSON にすると undefined の項目は消えるため、未指定の生成 config を再現できる。
+      const result = runDeploy(config, { script })
+
+      expect(result.status).toBe(1)
+      expect(result.invocation).toBeUndefined()
+      expect(result.stderr).toContain('generated config does not match')
+    },
+  )
 
   it.each([
     { script: 'deploy' as const, apiUrl: undefined, reason: 'missing' },

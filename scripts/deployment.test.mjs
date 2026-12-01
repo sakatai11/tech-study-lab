@@ -294,6 +294,42 @@ test('API keeps workers.dev and disables preview URLs in every environment [ADR-
   }
 })
 
+test('Web keeps workers.dev and disables preview URLs in every environment [ADR-0026]', () => {
+  const root = new URL('../', import.meta.url)
+  const errors = []
+  const source = parseJsonc(readFileSync(new URL('apps/web/wrangler.jsonc', root), 'utf8'), errors)
+  assert.deepEqual(errors, [])
+  const { env: environments, ...production } = source
+  for (const environment of ['verification', 'production']) {
+    const target = getTarget(environment)
+    // Web を省略するリリースと同じく、トップレベルに対象環境の env を重ねた実設定で確かめる。
+    const web = environment === 'production' ? production : { ...production, ...environments.edge }
+    assert.equal(web.workers_dev, true, environment)
+    assert.equal(web.preview_urls, false, environment)
+    const api = {
+      name: target.api,
+      account_id: target.account,
+      workers_dev: true,
+      preview_urls: false,
+      observability: { enabled: true, head_sampling_rate: 1 },
+      d1_databases: [
+        { binding: 'DB', database_name: target.database, database_id: target.databaseId },
+      ],
+    }
+    assertTargetConfig(target, api, web)
+    for (const preview_urls of [true, undefined])
+      assert.throws(
+        () => assertTargetConfig(target, api, { ...web, preview_urls }),
+        /Web preview URLs must be disabled/,
+      )
+    for (const workers_dev of [false, undefined])
+      assert.throws(
+        () => assertTargetConfig(target, api, { ...web, workers_dev }),
+        /Web workers\.dev URL must stay enabled/,
+      )
+  }
+})
+
 test('manifest detects tampered SQL, added files, and wrong environment', () => {
   const directory = mkdtempSync(join(tmpdir(), 'tsl-release-test-'))
   try {
