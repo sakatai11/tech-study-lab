@@ -6,7 +6,7 @@
 
 ## 背景
 
-[ADR-0025](./0025-api-preview-urls-disabled.md) で API Worker のプレビュー URL を config で無効にしたが、本番 Web Worker `tech-study-lab-web` は対象外として残した。`apps/web/wrangler.jsonc` のトップレベル（本番）は `workers_dev` も `preview_urls` も指定しておらず、Wrangler は指定のない項目を変えないため、ダッシュボードの設定か Cloudflare の既定値（有効）で決まっていた。検証用の `env.edge`（`tech-study-lab-web-test`）だけが `workers_dev: true`・`preview_urls: false` を明示し、デプロイ前の検査も検証環境に限っていた。
+[ADR-0025](./0025-api-preview-urls-disabled.md) で API Worker のプレビュー URL を config で無効にしたが、本番 Web Worker `tech-study-lab-web` は対象外として残した。`apps/web/wrangler.jsonc` のトップレベル（本番）は `workers_dev` も `preview_urls` も指定していなかった。Wrangler は `preview_urls` の指定がなければ既存の設定を変えないため、プレビュー URL の有効・無効はダッシュボードの設定か Cloudflare の既定値（有効）で決まっていた。`workers_dev` は指定がなく `route` / `routes` もなければ Wrangler が `true` を送るため、公開 URL は deploy のたびに有効になるが、その前提は config から読み取れなかった。検証用の `env.edge`（`tech-study-lab-web-test`）だけが `workers_dev: true`・`preview_urls: false` を明示し、デプロイ前の検査も検証環境に限っていた。
 
 プレビュー URL（`<version>-tech-study-lab-web.<subdomain>.workers.dev`）は本番の公開 hostname と別のため、Access application の対象外になり得る。Web はユーザーデータを返さず、データは Access JWT を検証する API（ADR-0021）が守るためリスクは低い。それでも Access で守る画面（`/home`・`/learn` など）の境界を迂回する入口になり、古い version も公開されたままになる。デプロイ手順はプレビュー URL を使っていない。
 
