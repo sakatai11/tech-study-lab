@@ -246,11 +246,7 @@ describe('Web deploy command', () => {
       config: {
         ...edgeConfig,
         services: [
-          {
-            binding: 'API',
-            service: 'tech-study-lab-api-test',
-            entrypoint: 'InternalApi',
-          },
+          { binding: 'API', service: 'tech-study-lab-api-test', entrypoint: 'InternalApi' },
         ],
       },
       reason: 'obsolete API binding [ADR-0021]',
@@ -299,21 +295,13 @@ describe('Web deploy command', () => {
   it.each([
     { script: 'deploy' as const, apiUrl: undefined, reason: 'missing' },
     { script: 'deploy' as const, apiUrl: 'not a url', reason: 'malformed' },
-    {
-      script: 'deploy' as const,
-      apiUrl: 'http://localhost:8787',
-      reason: 'local http',
-    },
+    { script: 'deploy' as const, apiUrl: 'http://localhost:8787', reason: 'local http' },
     {
       script: 'deploy' as const,
       apiUrl: 'http://tech-study-lab-api.example.workers.dev',
       reason: 'non-https',
     },
-    {
-      script: 'deploy' as const,
-      apiUrl: apiUrls.edge,
-      reason: 'verification API for production',
-    },
+    { script: 'deploy' as const, apiUrl: apiUrls.edge, reason: 'verification API for production' },
     {
       script: 'deploy:edge' as const,
       apiUrl: apiUrls.production,
