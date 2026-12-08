@@ -98,6 +98,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Keep the checker outside the working tree
+        run: cp scripts/content-request.mjs "$RUNNER_TEMP/content-request.mjs"
+
       - name: Write the lesson
         id: claude
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
@@ -127,7 +130,7 @@ jobs:
       - name: Require a passing content review
         env:
           CLAUDE_STRUCTURED_OUTPUT: ${{ steps.claude.outputs.structured_output }}
-        run: node scripts/content-request.mjs check-verdict "$RUNNER_TEMP/review.md"
+        run: node "$RUNNER_TEMP/content-request.mjs" check-verdict "$RUNNER_TEMP/review.md"
 
       - name: Regenerate content artifacts
         run: |
@@ -140,7 +143,7 @@ jobs:
           TOPIC: ${{ steps.request.outputs.topic }}
         run: |
           git add -A
-          git diff --cached --raw -z | node scripts/content-request.mjs check-changes "$DOMAIN" "$TOPIC"
+          git diff --cached --raw -z | node "$RUNNER_TEMP/content-request.mjs" check-changes "$DOMAIN" "$TOPIC"
           git diff --cached --stat
 
       - name: Validate content
@@ -190,9 +193,11 @@ jobs:
         env:
           DOMAIN: ${{ needs.author.outputs.domain }}
           TOPIC: ${{ needs.author.outputs.topic }}
+        # 検査には、パッチを当てる前の基準コミットのスクリプトを使う（パッチがスクリプトを書き換えても検査を迂回させない）。
         run: |
+          cp scripts/content-request.mjs "$RUNNER_TEMP/content-request.mjs"
           git apply --index "$RUNNER_TEMP/patch/content.patch"
-          git diff --cached --raw -z | node scripts/content-request.mjs check-changes "$DOMAIN" "$TOPIC"
+          git diff --cached --raw -z | node "$RUNNER_TEMP/content-request.mjs" check-changes "$DOMAIN" "$TOPIC"
 
       - name: Commit and push the branch
         env:
@@ -205,7 +210,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "$BRANCH"
-          git commit -m "content: $DOMAIN/$TOPIC のレッスンを追加 (refs #$ISSUE_NUMBER)"
+          git commit --no-verify -m "content: $DOMAIN/$TOPIC のレッスンを追加 (refs #$ISSUE_NUMBER)"
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           echo "::add-mask::$auth"
           git -c http.extraheader="AUTHORIZATION: basic $auth" \

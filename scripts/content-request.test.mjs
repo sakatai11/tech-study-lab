@@ -279,7 +279,31 @@ describe('権限と変更範囲 [ADR-0027]', () => {
     assert.doesNotMatch(publish, /claude-code-action|pnpm install|setup-node/)
     assert.match(publish, /needs: author/)
     assert.match(publish, /ref: \$\{\{ needs\.author\.outputs\.base_sha \}\}/)
-    assert.match(publish, /check-changes "\$DOMAIN" "\$TOPIC"/)
+    // パッチが書き換えたスクリプトで検査しないよう、当てる前に作業ツリーの外へ写したものを使う。
+    for (const [job, block] of [
+      ['author', author],
+      ['publish', publish],
+    ]) {
+      const copy = block.indexOf(
+        'cp scripts/content-request.mjs "$RUNNER_TEMP/content-request.mjs"',
+      )
+      assert.notEqual(copy, -1, job)
+      assert.doesNotMatch(
+        block,
+        /node scripts\/content-request\.mjs (check-changes|check-verdict)/,
+        job,
+      )
+    }
+    assert.ok(
+      publish.indexOf('cp scripts/content-request.mjs') < publish.indexOf('git apply --index'),
+    )
+    assert.ok(
+      author.indexOf('cp scripts/content-request.mjs') < author.indexOf('claude-code-action'),
+    )
+    assert.match(
+      publish,
+      /node "\$RUNNER_TEMP\/content-request\.mjs" check-changes "\$DOMAIN" "\$TOPIC"/,
+    )
     assert.match(publish, /persist-credentials: false/)
   })
 
