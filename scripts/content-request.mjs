@@ -12,7 +12,7 @@
 //     標準入力の `git diff --cached --raw -z` を読み、許可されない変更があれば失敗する。
 //   check-verdict <summary.md>
 //     環境変数 CLAUDE_STRUCTURED_OUTPUT（Claude の判定 JSON）が pass でなければ失敗し、要約を summary.md に書く。
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 export const CONTENT_REQUEST_LABEL = 'content-request'
@@ -218,7 +218,11 @@ function checkChanges(domain, topic) {
   if (problems.length > 0) throw new Error(`disallowed changes:\n${problems.join('\n')}`)
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// symlink を経由して起動しても検査を素通りしないよう、実パスで比べる。
+if (
+  process.argv[1] &&
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+) {
   const [command, ...args] = process.argv.slice(2)
   try {
     if (command === 'prepare' && args.length === 3) prepare(...args)
