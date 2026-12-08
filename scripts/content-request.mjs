@@ -121,6 +121,7 @@ export function requestMarkdown(issue, request) {
 export const GENERATED_PATHS = [
   'apps/api/src/content-estimates.ts',
   'apps/web/src/lib/generated-content.ts',
+  'apps/web/src/lib/generated-markdown.ts',
 ]
 
 const REGULAR_FILE_MODE = '100644'

@@ -250,7 +250,7 @@ Jev wrapper は、共通ローダー `.ai/scripts/load-secrets.sh` の Jev 用�
 | トリガー | `issues` の `labeled`（ラベル名 `content-request`）と、Issue 番号を指定した手動実行（`workflow_dispatch`） |
 | 起動できる人 | 実行者がリポジトリのオーナーで、Issue もオーナーが書いた open の Issue の場合だけ。判定は `scripts/content-request.mjs prepare` でも行う |
 | `author` ジョブ | `contents: read`・`issues: read`。Claude は `--permission-mode dontAsk` と許可ツールの一覧で動く。編集は `content/**` だけ、Bash は `pnpm content:validate` と読み取り系の `ls`・`git status`・`git diff` だけで、`.claude/settings.json` の allow のうち `pnpm install`・`pnpm test` などは拒否する。push・commit・`gh`・Web 取得は使えない |
-| 変更範囲 | 依頼された `content/<domain>/<topic>/` 直下の Markdown（通常ファイル）の追加・変更と、生成物 `apps/api/src/content-estimates.ts`・`apps/web/src/lib/generated-content.ts` の変更だけ。削除・改名・symlink・範囲外の変更があれば PR を作らずに失敗する（両ジョブで検査） |
+| 変更範囲 | 依頼された `content/<domain>/<topic>/` 直下の Markdown（通常ファイル）の追加・変更と、生成物 `apps/api/src/content-estimates.ts`・`apps/web/src/lib/generated-content.ts`・`apps/web/src/lib/generated-markdown.ts` の変更だけ。削除・改名・symlink・範囲外の変更があれば PR を作らずに失敗する（両ジョブで検査） |
 | `publish` ジョブ | `contents: write`・`pull-requests: write`・`issues: write`・`actions: write`。Claude と第三者の依存を実行しない |
 | 既存ブランチ | 同名の作業ブランチがあれば Claude を起動する前に止まる。force push はしない |
 

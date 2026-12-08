@@ -21,7 +21,7 @@
 ## 決定
 
 1. 教材の自動執筆ワークフロー（`.github/workflows/content-request.yml`）は、`issues` の `labeled` と手動実行だけで起動する。実行者がリポジトリのオーナーであり、対象 Issue がオーナーの書いた open の Issue で、専用ラベル `content-request` が付いている場合に限って執筆に進む。
-2. 自動化が加えてよい変更は、Issue で依頼された `content/<domain>/<topic>/` 直下の Markdown（通常ファイル）の追加と変更、およびワークフロー自身が再生成する教材の生成物（`apps/api/src/content-estimates.ts`・`apps/web/src/lib/generated-content.ts`）の変更だけである。削除・改名・symlink など通常ファイル以外・それ以外のパスの変更が1つでもあれば、PR を作らずに失敗する。この検査はパッチを作るジョブと push するジョブの両方で行う。
+2. 自動化が加えてよい変更は、Issue で依頼された `content/<domain>/<topic>/` 直下の Markdown（通常ファイル）の追加と変更、およびワークフロー自身が再生成する教材の生成物（`apps/api/src/content-estimates.ts`・`apps/web/src/lib/generated-content.ts`・`apps/web/src/lib/generated-markdown.ts`）の変更だけである。削除・改名・symlink など通常ファイル以外・それ以外のパスの変更が1つでもあれば、PR を作らずに失敗する。この検査はパッチを作るジョブと push するジョブの両方で行う。
 3. Claude を動かすジョブは、リポジトリと Issue の読み取り権限だけを持ち、許可したツール以外を拒否するモードで動かす。ファイルの編集は `content/` 配下に限る。Claude が構造化出力で返す `content-new` の判定が pass で must-fix / should-fix が0件でなければ、パッチを作らずに失敗する。ブランチの push・PR 作成・Issue へのコメントは、Claude を動かさず第三者の依存も実行しない別ジョブが、決定2の検査を通ったパッチに対してだけ行う。
 4. PR は `develop` 向けに作り、Issue は `refs #<N>` で参照する。自動化はマージ・自動マージの設定・force push をしない。マージは人間が行う。
 
