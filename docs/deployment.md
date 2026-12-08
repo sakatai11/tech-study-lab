@@ -30,6 +30,10 @@
 | `ACCESS_AUDIENCE` | var（api） | Cloudflare Access JWT の audience 検証（ADR-0021） | 未設定（両 Access 設定なし＋loopback URL のみ bypass） | API deploy 時に `--var ACCESS_AUDIENCE:<access-audience>` として明示指定 |
 | `NEXT_PUBLIC_API_BASE_URL` | ビルド時 env（web / Client） | Client hook（ADR-0021） | `http://localhost:8787` | web の deploy 時に対象 API Worker の公開 URL `https://<API Worker 名>.<account subdomain>.workers.dev` を環境変数として明示指定。deploy は URL を解析し、ホスト名の Worker 名がデプロイ先の API（production は `tech-study-lab-api`、検証は `tech-study-lab-api-test`）と一致しない URL、http、path 付き URL を拒否する。custom domain へ移行する場合は、先に本表と deploy の検査を更新する |
 
+API Worker は本番・検証の config（`apps/api/wrangler.toml`・`apps/api/wrangler.test.jsonc`）で `workers_dev = true`（Web が呼ぶ公開 URL）と `preview_urls = false` を明示し、GitHub Actions のリリースはどちらかが違えば変更前に停止する（[ADR-0025](./adr/0025-api-preview-urls-disabled.md)）。
+
+Web Worker も `apps/web/wrangler.jsonc` の本番（トップレベル）と検証（`env.edge`）の両方で `workers_dev: true`（Access で保護する公開 URL）と `preview_urls: false` を明示する。生成される `dist/server/wrangler.json` にも同じ値が入り、Web の deploy コマンドと GitHub Actions のリリースは、どちらかが違うか未指定なら変更前に停止する（[ADR-0026](./adr/0026-web-preview-urls-disabled.md)）。
+
 ## ローカル開発
 
 1. `pnpm install`
@@ -37,6 +41,8 @@
 3. `pnpm --filter @tsl/api content:sync`（初回・content 変更時。ローカル D1 への問題キャッシュ同期。「content の同期と開発用 seed」）
 4. `pnpm --filter @tsl/api db:seed:dev`（任意。固定ユーザーの解答ログ・SRS 状態を開発用データへ再投入。「content の同期と開発用 seed」）
 5. `pnpm --filter @tsl/api dev`（`:8787`）と `pnpm --filter @tsl/web dev`（`:3000`）を並走
+
+依存のインストールスクリプトは、ADR-0023 に従い、ルート `package.json` の `pnpm.onlyBuiltDependencies`（`esbuild`・`workerd`）に載せた依存だけが実行する。依存を追加して `pnpm install` が「build scripts that were ignored」と表示したら、スクリプトの中身を確かめ、実行しないと動かない場合だけ許可リストへ加える（`@biomejs/biome`・`sharp` は配布済みのバイナリで動くため載せない）。`architecture/viewer` の npm 依存は `.npmrc` の `ignore-scripts=true` と CI の `npm ci --ignore-scripts` でスクリプトを実行しない。
 
 web の `dev` は Vinext（Vite）で起動し、`@cloudflare/vite-plugin` が RSC/SSR を workerd 上で実行する。ブラウザが `http://localhost:8787` の API Worker を直接呼ぶ。production build をローカルで確認するときは `pnpm --filter @tsl/web build` の後に `start`（生成された `dist/server/wrangler.json` を `wrangler dev` で `:3000` に起動）を使う。`preview` は両者を続けて実行する。いずれもブラウザの Origin は `http://localhost:3000` であり、API の既定 `WEB_ORIGIN` と一致する。2 つの `wrangler dev` を同時に起動して inspector port が衝突する場合は、片方に `--inspector-port` を指定する。
 
@@ -90,7 +96,7 @@ API 削除後に旧 Web へ rollback する場合は、先に `InternalApi` を�
 1. **マイグレーション適用**：`pnpm --filter @tsl/api exec wrangler d1 migrations apply tech-study-lab --remote`
 2. **content sync**：`pnpm --filter @tsl/api content:sync:remote`（`content/` → D1 upsert。「content の同期と開発用 seed」）
 3. **api デプロイ**：`pnpm --filter @tsl/api run deploy --var WEB_ORIGIN:<web-public-url> --var ACCESS_ISSUER:<access-issuer> --var ACCESS_AUDIENCE:<access-audience>`。3 値は**毎回すべて**この deploy 実行時だけ明示指定し、Git や `.env` には保存しない。値を省いた bare deploy は禁止する。Wrangler がローカルまたは不完全な vars へ置き換えると、Access は fail closed となり、CORS も失敗し得る。`pnpm deploy` は pnpm 自身のコマンドと衝突するため、package script は必ず `run deploy` で起動し、引数前に追加の `--` を置かない。
-4. **web デプロイ**：`NEXT_PUBLIC_API_BASE_URL=<api-public-url> pnpm --filter @tsl/web run deploy` を実行する。このコマンドは `CLOUDFLARE_ENV` を外して Vinext の production build を行い、生成された `dist/server/wrangler.json` の Worker 名 `tech-study-lab-web`、Service Binding がないこと、`DOQueueHandler` の `v1`/`v2` migration 履歴を検査してから、その生成 config を明示して `wrangler deploy` する。`NEXT_PUBLIC_API_BASE_URL` は build 時に Client bundle へ埋め込まれるため、本番 API の公開 URL を毎回指定する。ブラウザが別環境の API へ解答を送らないよう、URL の Worker 名がデプロイ先の API と一致することを build 前に検査する（「環境変数・バインディング一覧」）。通常の手動反映は build と upload を続けて実行する。追加引数は `--dry-run` と、「GitHub Actions による環境別リリース」の成果物分離用の `--prepare-only` / `--upload-only`（同時指定不可）に限定し、CLI による Worker 名・config・env の上書きを防ぐ。
+4. **web デプロイ**：`NEXT_PUBLIC_API_BASE_URL=<api-public-url> pnpm --filter @tsl/web run deploy` を実行する。このコマンドは `CLOUDFLARE_ENV` を外して Vinext の production build を行い、生成された `dist/server/wrangler.json` の Worker 名 `tech-study-lab-web`、Service Binding がないこと、`DOQueueHandler` の `v1`/`v2` migration 履歴、`workers_dev: true`、`preview_urls: false`（ADR-0026）を検査してから、その生成 config を明示して `wrangler deploy` する。`NEXT_PUBLIC_API_BASE_URL` は build 時に Client bundle へ埋め込まれるため、本番 API の公開 URL を毎回指定する。ブラウザが別環境の API へ解答を送らないよう、URL の Worker 名がデプロイ先の API と一致することを build 前に検査する（「環境変数・バインディング一覧」）。通常の手動反映は build と upload を続けて実行する。追加引数は `--dry-run` と、「GitHub Actions による環境別リリース」の成果物分離用の `--prepare-only` / `--upload-only`（同時指定不可）に限定し、CLI による Worker 名・config・env の上書きを防ぐ。
 
 順序の根拠：**スキーマ → データ → API → 画面** の順なら、各ステップの完了時点で稼働中の旧バージョンが壊れない（マイグレーションが追加中心の後方互換であることが前提。ADR-0011）。
 
@@ -100,15 +106,9 @@ API 削除後に旧 Web へ rollback する場合は、先に `InternalApi` を�
 
 ### 本番 Web の Vinext 切替（Issue #221）
 
-本番 Web Worker `tech-study-lab-web` は OpenNext 成果物で稼働している。リポジトリの標準 build / deploy は Vinext へ一本化したが、本番への最初の Vinext deploy は次の条件をすべて満たしてから、対象・入力値・反映手順を確認した承認に基づいて行う。
+本番 Web Worker `tech-study-lab-web` は Vinext 成果物で稼働している。OpenNext からの初回切替は、Web だけを「本番への手動デプロイ」の手順4で手動反映して行い、2026-10-28 の本番自動デプロイの有効化（Issue #262）の前に完了した。切替前に確認した内容は [運用確認記録](./investigations/2026-10-27-production-deploy-enablement.md)、切替後の確認と、初回切替の時刻・当時のソース SHA など確定できていない点は Issue #262 に残している。Worker の復旧には、Vinext で反映した既知の正常 version を使う。切替前の OpenNext の version は旧構成の binding（Worker 自己参照・R2・Durable Object Queue）を持ち、現行の構成検査と一致しない。
 
-1. Issue #220 の CPU 再検証が完了していること。Workers Free の検証環境で `/home`・`/review`・`/domains`・`/analytics` × HTML/RSC の 176 件測定（`scripts/verification/route-stability.browser.js`）を同じ対象版・条件で 3 回連続完走し、同じ時間帯・対象 version の Logs / Observability に CPU 上限超過がないことを確認する。現行版で再発しなければ追加の CPU 軽減は必須にしない。再発した場合は、根拠のある軽減を行った修正版で同じ検証を満たす。
-2. 同じ commit を `deploy:edge` で検証環境へ反映し、主要導線（公開トップ、home、教材、Quiz の採点、Review、領域一覧、分析）、Access 境界、CORS preflight、Logs/Observability を確認していること。
-3. 切替前に `wrangler deployments list --name tech-study-lab-web` で稼働中の OpenNext の version ID と対象 commit を記録していること。
-
-切替は「本番への手動デプロイ」の手順4だけを実行し、API・D1 の migration や content sync、本番データの複製は伴わない（API・D1 の契約は変わらない）。切替後は実際の Worker version・binding・主要画面・mutation・Logs を確認し、version ID と証跡を Issue に記録する。失敗時は記録した OpenNext の version ID を `wrangler rollback <version-id> --name tech-study-lab-web` で既知版へ戻し、原因を解消するまで再切替しない。OpenNext の並行運用は恒久化しない。
-
-- 通常リリースは「GitHub Actions による環境別リリース」で実行する。上記コマンドは手動運用・障害調査用として維持する。production も品質検査・環境別 build と変更前の照合が成功したら、人間の追加承認を待たず remote D1 mutation / Worker 更新まで自動実行する。初回 Vinext 切替は上記の条件と Web のみの手順を維持する。
+- 通常リリースは「GitHub Actions による環境別リリース」で実行する。上記コマンドは手動運用・障害調査用として維持する。production も品質検査・環境別 build と変更前の照合が成功したら、人間の追加承認を待たず remote D1 mutation / Worker 更新まで自動実行する。
 - 各ステップの成功を確認するまで後続ステップへ進まない。失敗時はそこで停止し、後続の migration/content sync/API/Web deploy を実行しない。復旧が必要な場合は、稼働中の既知の Worker version を確認してから、対象と影響を明示した承認を得てロールバックする。
 
 ## content 更新の運用
@@ -147,7 +147,7 @@ content は「web のビルド時バンドル（設計文書 §5.1）」と「D1
 認証後の4画面（`/home`・`/review`・`/domains`・`/analytics`）は、静的な枠と loading 状態だけをビルド時に生成し、ユーザー固有データはブラウザの Client hook が取得する（[ADR-0019](./adr/0019-csr-for-user-specific-screens.md)）。成果物にユーザー固有データが含まれないこと、取得失敗を hook のエラー状態が扱うことを確認する。教材・演習 route は `generateStaticParams` が全 content params を返し、Vinext の production build が標準 SSG を生成することを確認する。Client hook の API client は最初の送信まで遅延生成し、render / SSG 時のブラウザ専用設定への依存を避ける。
 
 - **成果物検証（CI）**：`pnpm build` の後に `pnpm --filter @tsl/web verify:build` を実行する。`dist/server/vinext-prerender.json` の rendered route が `/`・`/learn`・認証後の4画面・全 content params・`/404` と一致すること、生成 HTML / RSC と公開 Client JS に `answerIndex` が含まれないこと、4画面の HTML / RSC にユーザー固有データが含まれないこと、Worker entry が存在し、生成 config に Service Binding がないこと、内部 cache artifact が `run_worker_first` で Worker 経由になることを確認する。
-- **実行時検証（ローカル・検証環境）**：API を起動し、web を `build` + `start` で起動した状態で `pnpm --filter @tsl/web verify:ssg` を実行する（接続先は `WEB_VERIFY_BASE_URL`、既定 `http://localhost:3000`）。content route と認証後の4画面の HTML / RSC が `x-vinext-cache: HIT` で生成物と一致すること、4画面の HTML が error boundary を返さないこと、別表記 URL と内部 cache artifact の直接取得が 404 になることを確認する。4画面のデータ表示は、認証済みブラウザで手動確認する（ADR-0019）。
+- **実行時検証（ローカル・検証環境）**：API を起動し、web を `build` + `start` で起動した状態で `pnpm --filter @tsl/web verify:ssg` を実行する（接続先は `WEB_VERIFY_BASE_URL`、既定 `http://localhost:3000`）。content route と認証後の4画面の HTML / RSC が `x-vinext-cache: HIT` で生成物と一致すること、4画面の HTML が error boundary を返さないこと、別表記 URL と内部 cache artifact の直接取得が 404 になること、これらの応答に最低限のセキュリティヘッダ（`Content-Security-Policy: frame-ancestors 'none'`・`X-Frame-Options: DENY`・`X-Content-Type-Options: nosniff`・`Referrer-Policy: strict-origin-when-cross-origin`）が付くことを確認する（[ADR-0024](./adr/0024-web-minimum-security-headers.md)）。4画面のデータ表示は、認証済みブラウザで手動確認する（ADR-0019）。
 
 構成確認では、Service Binding が存在せず、`cacheComponents`、ISR 用の Incremental Cache、R2、KV、Durable Object Queue の有効 binding、Worker 自己参照 binding が存在しないこと、登録済み `DOQueueHandler` の `v1` 作成履歴と後続の `v2` 削除 migration を top-level で維持し検証用 env が継承しないこと、標準 script が OpenNext に依存しないことをテストで固定する。
 
@@ -160,7 +160,7 @@ content は「web のビルド時バンドル（設計文書 §5.1）」と「D1
 - PR CI は既存の検査・build のみ。`develop` push は `verification`、`main` push は `production` を対象とし、手動実行もこの対応を固定する。GitHub Environments の許可ブランチはそれぞれ `develop` / `main` に限定する。
 - `changes` job は、先行リリース・ロールバックの終了後に各環境の最後の信頼できる成功記録と対象 commit を比較し、対象 Worker を決める。対象がなければ `prepare` / `apply` を省略する。未完了の開始記録があれば比較不能として両 Worker を対象にする。Cloudflare token は使用しない。
 - `prepare` job は Cloudflare token を持たず、対象 commit を固定して検査・対象 Worker の環境別 build・SQL 生成・manifest 作成を完了する。manifest は環境、SHA、source tree、Worker ごとのソース hash、対象 Worker、比較元の成功記録、問題数、全ファイルの SHA-256、migration 一覧を含む。対象 API の dry-run bundle、対象 Web の生成 config と `dist` を保存する。後続の `apply` job では再ビルドせず、同じ run の成果物を照合して利用する。
-- production も `prepare` 成功後に `apply` が自動開始し、人間の追加承認を待たず environment Secrets から Cloudflare token を取得する。両 environment の required reviewers・wait timer・custom deployment protection rules は設定せず、正確な許可ブランチを preflight で検査する。検証 / 本番の enable flag は明示設定されるまで無効とし、本番初回切替条件を満たす前に有効化しない。PR のマージは従来どおり人間が行う。
+- production も `prepare` 成功後に `apply` が自動開始し、人間の追加承認を待たず environment Secrets から Cloudflare token を取得する。両 environment の required reviewers・wait timer・custom deployment protection rules は設定せず、正確な許可ブランチを preflight で検査する。検証 / 本番の enable flag は明示設定されるまで無効とする。PR のマージは従来どおり人間が行う。
 - apply は **設定・manifest・鮮度・検証済み source の検査 → migration → content sync → API → API 確認 → Web → smoke test →（verification だけ）性能測定 → CPU ログ照合 → 成功記録** の順。対象外 Worker の更新だけを省略し、どの段階でも失敗したら後続を停止する。production は、配備対象ソースが一致する検証成功記録と性能証跡を確認する（「検証環境の性能試験」）。同じ環境の通常リリースと復旧は共通 concurrency group で直列化し、`cancel-in-progress: false` とする。
 - content sync の CI 経路は SQL 生成と remote 実行を分離し、manifest の SQL を固定した D1 / config に非対話で適用する。問題が空の CI リリースは書き込み動作確認ができないため拒否する。既存の手動 remote は対話 TTY 確認を維持する。冪等な同期は失敗した run が D1 だけを変更した場合の取りこぼしを避けるため、リリースを行う場合は content 差分に関わらず毎回実行する（差分は計画の情報として記録する）。content が変われば Web/API の両方を対象とし、二重反映を維持する。
 - Worker / DB の名前・ID・config、Web origin、公開 API URL、Service Binding の不在、migration 履歴を対象環境と照合し、任意 CLI 引数による上書きを認めない。API の `WEB_ORIGIN` / `ACCESS_ISSUER` / `ACCESS_AUDIENCE` は environment Variables から毎回指定する。認証情報は environment Secrets にのみ保存し、Git・ログ・artifact に含めない。
@@ -205,7 +205,7 @@ Repository Variables:
 | --- | --- |
 | `DEPLOY_ACCOUNT_SUBDOMAIN` | 対象アカウントの workers.dev サブドメイン（現在は `sakai111893`） |
 | `VERIFICATION_DEPLOY_ENABLED` | 初期値 `false`。下記の検証用設定がすべて完了してから `true` |
-| `PRODUCTION_DEPLOY_ENABLED` | 初期値 `false`。検証成功・初回 Vinext 切替完了後に `true` |
+| `PRODUCTION_DEPLOY_ENABLED` | 初期値 `false`。検証成功・初回 Vinext 切替完了後に `true`（2026-10-28 に `true` へ変更済み） |
 
 Environment Variables（環境ごとに設定）:
 
@@ -215,7 +215,7 @@ Environment Variables（環境ごとに設定）:
 | `WEB_ORIGIN` | 当該環境 Web の `https://<Worker名>.<subdomain>.workers.dev`。末尾 slash なし |
 | `ACCESS_ISSUER` | 当該 API Access application の issuer（例 `https://<team>.cloudflareaccess.com`）。完全一致の値、末尾 slash なし |
 | `ACCESS_AUDIENCE` | 当該 API application の AUD（64 桁 hex） |
-| `PRODUCTION_VINEXT_READY` | production だけ。初期値 `false`。「本番 Web の Vinext 切替」の条件を満たし初回の Web のみの切替が完了した後に `true` |
+| `PRODUCTION_VINEXT_READY` | production だけ。初期値 `false`。本番 Web が Vinext で稼働していることを確認した後に `true`（2026-10-28 に `true` へ変更済み）。`false` の間は production の apply が変更前の検査で停止する |
 
 Environment Secrets（値をチャットやファイルへコピーせず、GitHub の入力画面で登録）:
 
@@ -230,7 +230,7 @@ Environment Secrets（値をチャットやファイルへコピーせず、GitH
 
 認証付き smoke test は、[Access Service Token](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/) を各リクエストの `CF-Access-Client-Id` / `CF-Access-Client-Secret` header に付ける。運用者は Web と API の Access Application に、この token だけを許可する **Service Auth** policy を追加する。人間のログイン policy、公開 `/`・`/health`、CORS OPTIONS の既存設定は維持する。workflow は Access policy を変更しない。Web と API の JWT issuer / audience 検証も維持する。token の期限・ローテーションを管理し、認証失敗を検査の成功として扱わない。
 
-検証用 API は現行 MVP の固定ユーザーを使う。検証 smoke test はこのユーザーの解答ログ・SRS・閲覧記録を更新する。本番データを複製せず、production の smoke test は GET / OPTIONS に限定する。Service Auth の確認だけで人間のブラウザログインや Cookie の挙動を保証できないため、初回切替時のブラウザ確認は別途実施する。
+検証用 API は現行 MVP の固定ユーザーを使う。検証 smoke test はこのユーザーの解答ログ・SRS・閲覧記録を更新する。本番データを複製せず、production の smoke test は GET / OPTIONS に限定する。Service Auth の確認だけで人間のブラウザログインや Cookie の挙動を保証できないため、ブラウザでの確認は別途実施する。
 
 ### 未作成の token を登録する手順
 
@@ -257,14 +257,13 @@ token の値はチャット・Issue・PR・端末履歴へ貼らず、Cloudflare
 
 ## 本番を有効化する
 
-有効化前の確認結果と残条件は [運用確認記録](./investigations/2026-10-27-production-deploy-enablement.md)を参照する。2026-10-28 に本番用 Secrets・Service Auth と保護パスの設定を終えた。本番フラグは無効のままであり、初回 Vinext 切替と CPU 再検証、認証付き CI の実通信確認は未完了である。
+2026-10-28 に本番の自動デプロイを有効化し、main push を契機とする run（Deploy run 40602921375）が production smoke test・成功記録まで完了した。保存済み Service Token による認証付き CI の実通信と、本番 Web の CPU 測定（528 件、CPU 上限による強制終了 0 件）も同じ日に確認した。有効化前の確認結果は [運用確認記録](./investigations/2026-10-27-production-deploy-enablement.md)、有効化と実行の証跡は Issue #262 にある。以下は、フラグを無効に戻した後や環境を作り直した後に、再び有効化するときの手順である。
 
-1. #220 の無料プランでの CPU 再検証など、「本番 Web の Vinext 切替」の条件を満たす。
-2. 初回は既存手順どおり **Web のみ**を承認して切り替え、version・動作確認の証跡を残す。この操作を通常の DB → API → Web リリースで代用しない。
-3. 同じソースを検証環境へ反映し、自動 smoke test まで成功させる。
-4. production の branch policy が `main` だけを許可し、Required reviewers・Wait timer・Custom deployment protection rules が未設定であることを確認する。本番用 Variables・Secrets・Access Service Auth を設定し、`PRODUCTION_VINEXT_READY=true` と `PRODUCTION_DEPLOY_ENABLED=true` にする。
-5. 人間がリリース PR を `main` へマージする。Deploy の prepare が plan と immutable artifact を生成する。
-6. prepare 成功後に apply が自動開始する。plan・manifest・環境・検証済みソースの照合が通ったら remote D1 / Worker を更新し、smoke test と成功記録まで実行する。失敗した場合は後続を停止する。
+1. 本番 Web が Vinext で稼働していることを、実際の Worker version と binding で確認する。
+2. 同じソースを検証環境へ反映し、自動 smoke test と性能試験まで成功させる。
+3. production の branch policy が `main` だけを許可し、Required reviewers・Wait timer・Custom deployment protection rules が未設定であることを確認する。本番用 Variables・Secrets・Access Service Auth を設定し、`PRODUCTION_VINEXT_READY=true` と `PRODUCTION_DEPLOY_ENABLED=true` にする。
+4. 人間がリリース PR を `main` へマージする。Deploy の prepare が plan と immutable artifact を生成する。
+5. prepare 成功後に apply が自動開始する。plan・manifest・環境・検証済みソースの照合が通ったら remote D1 / Worker を更新し、smoke test と成功記録まで実行する。失敗した場合は後続を停止する。
 
 本番候補は直近の成功した検証リリースと配備対象ソースが一致し、その記録が同じ測定条件の性能試験に成功している必要がある。性能試験を導入する前の成功記録は受け付けないため、導入後に最低1回は verification のリリースを完走させる。SHA の差や除外対象だけの変更は許容するが、配備対象ソースが変わった場合は検証からやり直す。検証 Worker が手動反映や失敗途中の更新で記録と異なる場合も、本番は停止する。
 

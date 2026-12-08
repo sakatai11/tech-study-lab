@@ -97,7 +97,13 @@ export function assertTargetConfig(target, api, web) {
   assert.equal(db.binding, 'DB')
   assert.equal(db.database_name, target.database, 'D1 name mismatch')
   assert.equal(db.database_id, target.databaseId, 'D1 ID mismatch')
+  // Web は workers.dev の API を呼ぶ。プレビュー URL は Access の対象 hostname の外に出る（ADR-0025）。
+  assert.equal(api.workers_dev, true, 'API workers.dev URL must stay enabled [ADR-0025]')
+  assert.equal(api.preview_urls, false, 'API preview URLs must be disabled [ADR-0025]')
   assert.equal(web.name, target.web, 'Web Worker mismatch')
+  // Web の公開 URL は Access で保護する。プレビュー URL はその hostname の外に出る（ADR-0026）。
+  assert.equal(web.workers_dev, true, 'Web workers.dev URL must stay enabled [ADR-0026]')
+  assert.equal(web.preview_urls, false, 'Web preview URLs must be disabled [ADR-0026]')
   assert.deepEqual(web.services ?? [], [], 'Web Service Bindings are forbidden [ADR-0021]')
   assert.deepEqual(
     web.migrations ?? [],
@@ -110,8 +116,6 @@ export function assertTargetConfig(target, api, web) {
     'Web migration history mismatch',
   )
   if (target.environment === 'verification') {
-    assert.equal(web.workers_dev, true)
-    assert.equal(web.preview_urls, false)
     // CPU ログ照合は全 invocation の記録を前提にする（ADR-0016）。
     for (const config of [api, web])
       assert.deepEqual(

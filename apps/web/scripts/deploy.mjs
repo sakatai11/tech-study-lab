@@ -14,6 +14,9 @@ const targets = {
       { tag: 'v1', new_sqlite_classes: ['DOQueueHandler'] },
       { tag: 'v2', deleted_classes: ['DOQueueHandler'] },
     ],
+    // Preview URLs fall outside the Access-protected hostname (ADR-0026).
+    workersDev: true,
+    previewUrls: false,
   },
   edge: {
     cloudflareEnv: 'edge',
@@ -117,8 +120,8 @@ try {
       config?.name !== target.name ||
       !sameJson(config.services, []) ||
       !sameJson(config.migrations, target.migrations) ||
-      (target.workersDev !== undefined && config.workers_dev !== target.workersDev) ||
-      (target.previewUrls !== undefined && config.preview_urls !== target.previewUrls)
+      config.workers_dev !== target.workersDev ||
+      config.preview_urls !== target.previewUrls
     ) {
       throw new Error(rebuildMessage)
     }
