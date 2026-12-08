@@ -2,7 +2,7 @@
 
 ## 1. 目的と適用範囲
 
-この仕様書は、**tech-study-lab** で利用するAIコーディングエージェントの設定、共通資産、実行時の差分、検証方法を定義する。対象は Claude Code と Codex App / CLI である。
+この仕様書は、**tech-study-lab** で利用するAIコーディングエージェントの設定、共通資産、実行時の差分、検証方法を定義する。対象は Claude Code と Codex App / CLI、および GitHub Actions 上で教材を執筆する Claude Code である。
 
 アプリケーションの設計契約の一次ソースは [ADR](./adr/README.md)、層と依存方向は [`design.md`](./design.md)。本書はAI開発ハーネスの仕様であり、アプリケーション要件を定義しない。
 
@@ -12,6 +12,7 @@
 | --- | --- | --- | --- | --- | --- |
 | Claude Code | 対話型の実装・調査・レビュー | 対応 | 対応 | 対応 | `.claude/settings.json` |
 | Codex App / CLI | 対話型の実装・調査・レビュー | 対応 | 対応 | 対応 | `~/.codex/config.toml`、`.codex/agents/*.toml`、`.codex/hooks.json` |
+| Claude Code（GitHub Actions） | 教材リクエスト Issue からの教材執筆（8章） | `content-new` のみ | `content-author`・`reviewer` | 対応 | `.github/workflows/content-request.yml` |
 
 ## 3. 共通資産の配置
 
@@ -230,14 +231,74 @@ git jev --help
 
 Jev wrapper は、共通ローダー `.ai/scripts/load-secrets.sh` の Jev 用設定を使う。サービスアカウント用トークンは `op read` にだけ渡し、runner に引き継がない。認証に失敗した場合は停止し、個人アカウントのアプリ連携や別のキーへ戻らない。ログイン用 Keychain のロック解除と、有効期限前のサービスアカウント更新が必要である。
 
-## 8. 恒久ルールと権限
+## 8. 教材リクエストの自動執筆（GitHub Actions）
+
+教材の追加は、オーナーが登録した教材リクエスト Issue を起点に GitHub Actions 上の Claude Code が執筆し、`develop` 向け PR を作る。起動条件・変更範囲・権限の分離の理由と境界は [ADR-0027](./adr/0027-owner-triggered-content-automation.md) が持つ。
+
+### 8.1 流れ
+
+1. 題材を決める。オーナーと対話する AI（リポジトリ外）が題材・学習目標を提案し、オーナーが承認してよい。
+2. 承認した題材を、教材リクエスト用テンプレート（`.github/ISSUE_TEMPLATE/content-request.yml`）の形で Issue に登録する。テンプレートが `content-request` ラベルを付ける。
+3. `.github/workflows/content-request.yml` が起動する。`author` ジョブの Claude が `content-new` の執筆モードで教材を書き、`pnpm content:validate` と `reviewer` の内容レビューを通す。
+4. `publish` ジョブが変更範囲を検査し直し、`chore/issue-<N>-content-<domain>-<topic>` を push して `develop` 向け PR を作り、作業ブランチで CI を手動実行し、Issue に PR の URL をコメントする。
+5. オーナーが PR の本文・設問・正解・解説を確認してマージする。マージ後のデプロイと D1 同期は `deploy.yml` が行う。
+
+### 8.2 起動条件と権限
+
+| 項目 | 内容 |
+| --- | --- |
+| トリガー | `issues` の `labeled`（ラベル名 `content-request`）と、Issue 番号を指定した手動実行（`workflow_dispatch`） |
+| 起動できる人 | 実行者がリポジトリのオーナーで、Issue もオーナーが書いた open の Issue の場合だけ。判定は `scripts/content-request.mjs prepare` でも行う |
+| `author` ジョブ | `contents: read`・`issues: read`。Claude は `--permission-mode dontAsk` と許可ツールの一覧で動き、push・commit・`gh`・Web 取得を使えない |
+| 変更範囲 | `content/` 配下の Markdown の追加と変更だけ。削除・改名・範囲外の変更があれば PR を作らずに失敗する（両ジョブで検査） |
+| `publish` ジョブ | `contents: write`・`pull-requests: write`・`issues: write`・`actions: write`。Claude と第三者の依存を実行しない |
+| 既存ブランチ | 同名の作業ブランチがあれば Claude を起動する前に止まる。force push はしない |
+
+`GITHUB_TOKEN` で作った PR では `pull_request` の CI が起動しないため、`publish` ジョブが `ci.yml` を作業ブランチに対して手動実行する。結果は PR の checks に表示される。
+
+### 8.3 Issue の書き方
+
+Issue 本文は、テンプレートの項目見出しを `### <見出し>` とし、その下に値を書く形式で保存される。`scripts/content-request.mjs` はこの見出しで項目を読むため、テンプレートの見出しを変えるときはスクリプトの `FIELDS` も直す（`pnpm content-request:test` が不一致を検出する）。
+
+| 見出し | 必須 | 値 |
+| --- | --- | --- |
+| 領域 | 必須 | `security` / `frontend` / `backend` / `architecture` |
+| トピック | 必須 | 小文字英数とハイフン（例 `csrf`）。既存トピックなら続きのレッスン、新規なら `index.md` も作る |
+| レッスンのテーマ | 必須 | 1レッスンで扱う題材 |
+| 学習目標 | 必須 | 読み終えたときに分かること（受け入れ条件として渡す） |
+| 扱う内容 | 必須 | 本文で触れる観点・具体例・よくある誤解 |
+| 扱わないこと | 任意 | スコープ外（未回答は `_No response_`） |
+| 補足・参考資料 | 任意 | 参考にする公式ドキュメントなど |
+
+テンプレートを使わずに API や CLI で登録する場合も、同じ見出しの本文と `content-request` ラベルを付けて、オーナーのアカウントで作成する。
+
+```sh
+gh issue create --title "[Content] <テーマ>" --label content-request --body-file <本文を保存した一時ファイル>
+```
+
+リポジトリは公開なので、Issue に社名・非公開情報・個人情報を書かない。
+
+### 8.4 初回設定（オーナーが行う）
+
+1. 自身のターミナルで `claude setup-token` を実行し、Claude サブスクリプションの OAuth トークンを発行する。トークンをチャットや共有ファイルへ貼らない。
+2. リポジトリの Settings → Secrets and variables → Actions で、Repository secret `CLAUDE_CODE_OAUTH_TOKEN` にトークンを登録する。
+3. Settings → Actions → General の Workflow permissions で、「Allow GitHub Actions to create and approve pull requests」を有効にする（`GITHUB_TOKEN` で PR を作るため）。
+4. `content-request` ラベルがなければ作成する（`gh label create content-request --description "教材の自動執筆を起動する"`）。
+
+### 8.5 失敗したとき
+
+- 実行ログで、どのステップが失敗したかを確認する。Issue 本文の不備（必須項目の空欄、領域・トピックの形式）は `Read the content request` で止まる。
+- 直したら、Actions の「Content request」を Issue 番号を指定して手動実行するか、ラベルを外して付け直す。
+- 作業ブランチが残っている場合は、そのブランチで続けるか、削除してから再実行する。
+
+## 9. 恒久ルールと権限
 
 - 共通の開発規約、コマンド、検証手順は `AGENTS.md` に置く。
 - 領域ごとの規約は、ADR・`docs/design.md`・`docs/testing.md`・各規約文書を一次ソースとし、`AGENTS.md` の「作業前に読む文書」から辿る。パス別ルール（`.ai/rules/`・`.claude/rules/`）は Issue #283 で廃止した。ランタイムが自動で読み込む規約の複製を作らない。
 - Claudeの `settings.json` にあるallow / denyはCodexの権限を変更しない。
 - Codex App / CLIはセッションのsandbox・approval設定と `AGENTS.md` に従う。`gh auth status` が成功した場合は認証済みの `gh` CLI を使える。失敗時はCodex Appの接続済みGitHubコネクタを使い、利用できなければ `auth-required` または `error` として明示的に扱う。
 
-## 9. 変更時の完了条件
+## 10. 変更時の完了条件
 
 | 変更内容 | 必須確認 |
 | --- | --- |
@@ -246,5 +307,6 @@ Jev wrapper は、共通ローダー `.ai/scripts/load-secrets.sh` の Jev 用�
 | エージェント契約文書（`.ai/skills/`、`.ai/agents/`、`.ai/*.md`、`.ai/automations/`、`.ai/scripts/`、`.codex/agents/`、`.github/ISSUE_TEMPLATE/`、本書 `docs/ai-coding-agents.md`） | `pnpm test:hooks` |
 | `.claude/settings.json` のhook配線 | 手編集ではなく `pnpm sync:agents` 後の差分 |
 | `.codex/hooks.json` | 手編集ではなく `pnpm sync:agents` 後の差分、信頼済みCodex環境での必要時スモークテスト |
+| `.github/workflows/content-request.yml`、`.github/ISSUE_TEMPLATE/content-request.yml`、`scripts/content-request.mjs` | `pnpm content-request:test`、ADR-0027 との整合 |
 
 リンク・TOML・廃止したパス別ルールの不在・迂回フラグなど、機械的に判定できる構成は `pnpm test:hooks` が CI で検査する。`skill-audit` は、その結果に加えて、参照の実在・絶対パス・権限の衝突・記述と実態の乖離など判断が必要な監査と、ローカルスキルログによる棚卸しを行う。AIハーネスを大きく変更した後や、定期的な棚卸しのときに実行する。

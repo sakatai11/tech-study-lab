@@ -30,6 +30,9 @@ test('Worker scope excludes harness/docs/tests and includes shared runtime input
     'apps/api/src/index.test.ts',
     'apps/web/vitest.config.ts',
     '.github/workflows/ci.yml',
+    '.github/workflows/content-request.yml',
+    'scripts/content-request.mjs',
+    'scripts/content-request.test.mjs',
   ])
     assert.deepEqual(affectedWorkers(path), [], path)
   assert.deepEqual(affectedWorkers('apps/web/src/app/page.tsx'), ['web'])

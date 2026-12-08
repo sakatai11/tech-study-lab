@@ -18,6 +18,7 @@ export function affectedWorkers(path) {
     [
       '.github/pull_request_template.md',
       '.github/workflows/ci.yml',
+      '.github/workflows/content-request.yml',
       '.github/workflows/rollback.yml',
     ].includes(path) ||
     [
@@ -27,7 +28,7 @@ export function affectedWorkers(path) {
       '.dependency-cruiser.resolve.cjs',
     ].includes(path) ||
     /^scripts\/(?:fixtures|verification)\//.test(path) ||
-    /^scripts\/(?:architecture|test-adr-refs|test-design-chapter-refs|sync-agent-config|design-references|check-design-references|review-design-references|markdown-headings|check-migration-immutability)\.mjs$/.test(
+    /^scripts\/(?:architecture|test-adr-refs|test-design-chapter-refs|sync-agent-config|design-references|check-design-references|review-design-references|markdown-headings|check-migration-immutability|content-request)\.mjs$/.test(
       path,
     ) ||
     path === 'scripts/test-hooks.sh'

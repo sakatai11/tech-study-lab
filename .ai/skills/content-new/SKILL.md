@@ -25,6 +25,8 @@ Codexでは開始直後と完了直前に `./.ai/hooks/log-skill-usage.sh --runt
 
 Issue 作業の一部として使う場合は、Issue の受け入れ条件と対象範囲を `content-author` と `reviewer` へ渡す。この検証結果は、その作業の品質ゲート結果に含める。
 
+GitHub Actions の教材リクエスト（`.github/workflows/content-request.yml`、ADR-0027）から起動された場合は、依頼ファイルの domain / topic 配下の Markdown だけを変更し、commit・push・Issue・PR の操作は行わない。コミットと PR 作成は後続のジョブが行う。
+
 ## 執筆モードの手順
 
 ### 1. 現状確認

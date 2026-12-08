@@ -1,0 +1,69 @@
+name: 教材リクエスト
+description: 追加したいレッスンの題材を登録する。オーナーが登録すると、GitHub Actions 上の Claude が教材を執筆して develop 向け PR を作る（ADR-0027）
+title: "[Content] "
+labels:
+  - content-request
+body:
+  - type: markdown
+    attributes:
+      value: |
+        オーナーが登録した Issue だけが自動執筆を起動する（`.github/workflows/content-request.yml`）。項目の見出しは `scripts/content-request.mjs` が読み取るため、変えるときは両方を合わせて直す。リポジトリは公開なので、社名・非公開情報・個人情報を書かない。
+  - type: dropdown
+    id: domain
+    attributes:
+      label: 領域
+      description: content/<領域>/ に置く。値は content schema の domainKeySchema と同じ
+      options:
+        - security
+        - frontend
+        - backend
+        - architecture
+    validations:
+      required: true
+  - type: input
+    id: topic
+    attributes:
+      label: トピック
+      description: content/<領域>/<トピック>/ のディレクトリ名。小文字英数とハイフンだけで書く。既存のトピックなら続きのレッスンを追加し、新しいトピックなら index.md も作る
+      placeholder: csrf
+    validations:
+      required: true
+  - type: input
+    id: theme
+    attributes:
+      label: レッスンのテーマ
+      description: 1レッスンで扱う題材を一言で
+      placeholder: SameSite 属性と CSRF トークンの使い分け
+    validations:
+      required: true
+  - type: textarea
+    id: goals
+    attributes:
+      label: 学習目標
+      description: 読み終えたときに分かる・できるようになることを箇条書きで。問題（4択）はこれを確かめる内容になる
+      placeholder: |
+        - SameSite=Lax で防げる CSRF と防げない CSRF を区別できる
+        - CSRF トークンが必要になる場面を説明できる
+    validations:
+      required: true
+  - type: textarea
+    id: points
+    attributes:
+      label: 扱う内容
+      description: 本文で触れてほしい観点・具体例・よくある誤解など
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: 扱わないこと
+      description: 別のレッスンに回す内容など（任意）
+    validations:
+      required: false
+  - type: textarea
+    id: notes
+    attributes:
+      label: 補足・参考資料
+      description: 参考にする公式ドキュメント・仕様など（任意）
+    validations:
+      required: false
