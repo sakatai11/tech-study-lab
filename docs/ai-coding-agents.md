@@ -237,8 +237,8 @@ Jev wrapper は、共通ローダー `.ai/scripts/load-secrets.sh` の Jev 用�
 
 ### 8.1 流れ
 
-1. 題材を決める。オーナーと対話する AI（リポジトリ外）が題材・学習目標を提案し、オーナーが承認してよい。
-2. 承認した題材を、教材リクエスト用テンプレート（`.github/ISSUE_TEMPLATE/content-request.yml`）の形で Issue に登録する。テンプレートが `content-request` ラベルを付ける。
+1. 題材を決める。オーナーと対話する AI（リポジトリ外）が題材・学習目標を提案し、オーナーが内容を確かめる。定期実行で題材を選んだり PR を作ったりはしない。
+2. オーナー自身が、承認した内容に沿って教材リクエスト用テンプレート（`.github/ISSUE_TEMPLATE/content-request.yml`）から Issue を起票する。テンプレートが `content-request` ラベルを付ける。起票が題材の承認にあたり、オーナー以外が書いた Issue では起動しない。
 3. `.github/workflows/content-request.yml` が起動する。`author` ジョブの Claude が `content-new` の執筆モードで教材を書き、`pnpm content:validate` と `reviewer` の内容レビューを通す。判定（構造化出力）が pass でなければここで止まる。続けてワークフローが生成物（`content:generate`）を再生成し、`content:check` で鮮度を確かめる。
 4. `publish` ジョブが変更範囲を検査し直し、`author` と同じ `develop` のコミットから `chore/issue-<N>-content-<domain>-<topic>` を作って push し、`develop` 向け PR を作る。PR 本文には Claude による執筆と内容レビューの要約が入る。作業ブランチで CI を手動実行し、Issue に PR の URL をコメントする。
 5. オーナーが PR の本文・設問・正解・解説を確認してマージする。マージ後のデプロイと D1 同期は `deploy.yml` が行う。
