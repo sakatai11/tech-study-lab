@@ -8,8 +8,10 @@
 //   prepare <issue.json> <owner> <request.md>
 //     Issue（REST API の応答）を検査し、教材リクエストを request.md に書き出す。
 //     GITHUB_OUTPUT 形式で issue_number・domain・topic・branch を標準出力へ書く。
-//   check-changes
-//     標準入力の `git diff --cached --name-status -z` を読み、許可されない変更があれば失敗する。
+//   check-changes <domain> <topic>
+//     標準入力の `git diff --cached --raw -z` を読み、許可されない変更があれば失敗する。
+//   check-verdict <summary.md>
+//     環境変数 CLAUDE_STRUCTURED_OUTPUT（Claude の判定 JSON）が pass でなければ失敗し、要約を summary.md に書く。
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -35,20 +37,24 @@ export const FIELDS = [
   { key: 'notes', label: '補足・参考資料', required: false },
 ]
 
-/** Issue フォームの本文を `### 見出し` ごとに分け、見出しと値の Map を返す。 */
+/**
+ * Issue フォームの本文を項目見出し（`### <FIELDS の label>`）ごとに分け、見出しと値の Map を返す。
+ * 値の中にある他の `###` 行は見出しとして扱わない。同じ見出しが2回あれば最初のものを使う。
+ */
 export function formSections(body) {
+  const labels = new Set(FIELDS.map((field) => field.label))
   const sections = new Map()
   let current = null
   const lines = []
   const flush = () => {
-    if (current !== null) sections.set(current, lines.join('\n').trim())
+    if (current !== null && !sections.has(current)) sections.set(current, lines.join('\n').trim())
     lines.length = 0
   }
   for (const line of String(body ?? '')
     .replace(/\r\n/g, '\n')
     .split('\n')) {
     const heading = line.match(/^###\s+(.+?)\s*$/)
-    if (heading) {
+    if (heading && labels.has(heading[1])) {
       flush()
       current = heading[1]
     } else if (current !== null) lines.push(line)
@@ -111,40 +117,83 @@ export function requestMarkdown(issue, request) {
   return lines.join('\n')
 }
 
+/** 教材の追加に伴って再生成する生成物。既存ファイルの変更だけを認める。 */
+export const GENERATED_PATHS = [
+  'apps/api/src/content-estimates.ts',
+  'apps/web/src/lib/generated-content.ts',
+]
+
+const REGULAR_FILE_MODE = '100644'
+const LESSON_FILE_PATTERN = /^[a-z0-9][a-z0-9-]*\.md$/
+
 /**
- * `git diff --cached --name-status -z` の出力から、許可されない変更を返す（ADR-0027 決定2）。
+ * `git diff --cached --raw -z` の出力から、許可されない変更を返す（ADR-0027 決定2）。
  *
- * 許可するのは `content/` 配下の Markdown の追加と変更だけである。削除・改名・種別変更は、
- * 記録済みの lessonId / questionId との紐付けを壊し得るため（ADR-0006）、自動化では扱わない。
+ * 許可するのは、依頼された `content/<domain>/<topic>/` 直下の Markdown（通常ファイル）の追加と変更、
+ * および生成物（GENERATED_PATHS）の変更だけである。削除・改名・symlink などは、記録済みの
+ * lessonId / questionId との紐付けを壊し得る（ADR-0006）か、範囲外を指し得るため扱わない。
  */
-export function disallowedChanges(nameStatusZ) {
-  const tokens = String(nameStatusZ)
-    .split('\0')
-    .filter((token) => token !== '')
+export function disallowedChanges(rawZ, { domain, topic }) {
+  const tokens = String(rawZ).split('\0')
   const problems = []
   for (let index = 0; index < tokens.length; ) {
-    const status = tokens[index++]
-    const paths = /^[RC]/.test(status)
+    const header = tokens[index++]
+    if (header === '') continue
+    const match = header.match(/^:(\d{6}) (\d{6}) \S+ \S+ ([A-Z])(\d*)$/)
+    if (!match) {
+      problems.push(`unexpected diff entry: ${header}`)
+      break
+    }
+    const [, , newMode, status] = match
+    const paths = ['R', 'C'].includes(status)
       ? tokens.slice(index, index + 2)
       : tokens.slice(index, index + 1)
     index += paths.length
     const path = paths.at(-1) ?? ''
+    const entry = `${status} ${paths.join(' -> ')}`
     if (!['A', 'M'].includes(status)) {
-      problems.push(`${status} ${paths.join(' -> ')}: only additions and modifications are allowed`)
+      problems.push(`${entry}: only additions and modifications are allowed`)
       continue
     }
-    if (!isAllowedContentPath(path))
-      problems.push(`${status} ${path}: only content/**/*.md may change`)
+    if (newMode !== REGULAR_FILE_MODE) {
+      problems.push(`${entry}: only regular files (mode ${REGULAR_FILE_MODE}) are allowed`)
+      continue
+    }
+    if (GENERATED_PATHS.includes(path)) {
+      if (status !== 'M') problems.push(`${entry}: generated files may only be modified`)
+      continue
+    }
+    if (!isAllowedLessonPath(path, { domain, topic }))
+      problems.push(`${entry}: only content/${domain}/${topic}/*.md may change`)
   }
   return problems
 }
 
-/** 自動化が変更してよいパスか。`content/` 配下の `.md` で、`..` や隠しパスを含まない。 */
-export function isAllowedContentPath(path) {
-  if (!path.startsWith('content/') || !path.endsWith('.md')) return false
-  return path
-    .split('/')
-    .every((segment) => segment !== '' && segment !== '..' && !segment.startsWith('.'))
+/** 依頼された topic のディレクトリ直下の Markdown か。 */
+export function isAllowedLessonPath(path, { domain, topic }) {
+  const prefix = `content/${domain}/${topic}/`
+  if (!DOMAINS.includes(domain) || !TOPIC_PATTERN.test(topic) || !path.startsWith(prefix))
+    return false
+  return LESSON_FILE_PATTERN.test(path.slice(prefix.length))
+}
+
+/**
+ * Claude が出力した content-new の判定（構造化出力）を検査する（ADR-0027 決定3）。
+ * verdict が pass で must-fix / should-fix が0件のときだけ要約を返し、それ以外は Error を投げる。
+ */
+export function acceptedVerdict(structuredOutput) {
+  let result
+  try {
+    result = JSON.parse(structuredOutput)
+  } catch {
+    throw new Error('Claude did not return a structured verdict')
+  }
+  const { verdict, mustFix, shouldFix, summary } = result ?? {}
+  if (verdict !== 'pass' || mustFix !== 0 || shouldFix !== 0)
+    throw new Error(
+      `content review did not pass: verdict=${verdict}, mustFix=${mustFix}, shouldFix=${shouldFix}\n${summary ?? ''}`,
+    )
+  return typeof summary === 'string' ? summary : ''
 }
 
 function prepare(issueFile, owner, requestFile) {
@@ -161,10 +210,10 @@ function prepare(issueFile, owner, requestFile) {
   for (const [key, value] of Object.entries(outputs)) process.stdout.write(`${key}=${value}\n`)
 }
 
-function checkChanges() {
+function checkChanges(domain, topic) {
   const input = readFileSync(0, 'utf8')
   if (input.replace(/\0/g, '').trim() === '') throw new Error('no content changes were produced')
-  const problems = disallowedChanges(input)
+  const problems = disallowedChanges(input, { domain, topic })
   if (problems.length > 0) throw new Error(`disallowed changes:\n${problems.join('\n')}`)
 }
 
@@ -172,10 +221,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [command, ...args] = process.argv.slice(2)
   try {
     if (command === 'prepare' && args.length === 3) prepare(...args)
-    else if (command === 'check-changes' && args.length === 0) checkChanges()
+    else if (command === 'check-changes' && args.length === 2) checkChanges(...args)
+    else if (command === 'check-verdict' && args.length === 1)
+      writeFileSync(args[0], acceptedVerdict(process.env.CLAUDE_STRUCTURED_OUTPUT ?? ''))
     else
       throw new Error(
-        'usage: content-request.mjs prepare <issue.json> <owner> <request.md> | check-changes',
+        'usage: content-request.mjs prepare <issue.json> <owner> <request.md> | check-changes <domain> <topic> | check-verdict <summary.md>',
       )
   } catch (error) {
     process.stderr.write(`${error.message}\n`)

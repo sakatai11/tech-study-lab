@@ -65,4 +65,4 @@
 | [ADR-0024](./0024-web-minimum-security-headers.md) | Web Worker のすべての応答に、最低限のセキュリティヘッダを next.config で付ける | Accepted |
 | [ADR-0025](./0025-api-preview-urls-disabled.md) | API Worker のプレビュー URL を config で無効にし、デプロイ前に検査する | Accepted |
 | [ADR-0026](./0026-web-preview-urls-disabled.md) | Web Worker のプレビュー URL を config で無効にし、デプロイ前に検査する | Accepted |
-| [ADR-0027](./0027-owner-triggered-content-automation.md) | 教材の自動執筆はオーナーの Issue だけが起動し、Claude は読み取り権限で content/ だけを変える | Accepted |
+| [ADR-0027](./0027-owner-triggered-content-automation.md) | 教材の自動執筆はオーナーの Issue だけが起動し、Claude は読み取り権限で依頼された教材だけを変える | Accepted |

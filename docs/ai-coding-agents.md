@@ -239,8 +239,8 @@ Jev wrapper は、共通ローダー `.ai/scripts/load-secrets.sh` の Jev 用�
 
 1. 題材を決める。オーナーと対話する AI（リポジトリ外）が題材・学習目標を提案し、オーナーが承認してよい。
 2. 承認した題材を、教材リクエスト用テンプレート（`.github/ISSUE_TEMPLATE/content-request.yml`）の形で Issue に登録する。テンプレートが `content-request` ラベルを付ける。
-3. `.github/workflows/content-request.yml` が起動する。`author` ジョブの Claude が `content-new` の執筆モードで教材を書き、`pnpm content:validate` と `reviewer` の内容レビューを通す。
-4. `publish` ジョブが変更範囲を検査し直し、`chore/issue-<N>-content-<domain>-<topic>` を push して `develop` 向け PR を作り、作業ブランチで CI を手動実行し、Issue に PR の URL をコメントする。
+3. `.github/workflows/content-request.yml` が起動する。`author` ジョブの Claude が `content-new` の執筆モードで教材を書き、`pnpm content:validate` と `reviewer` の内容レビューを通す。判定（構造化出力）が pass でなければここで止まる。続けてワークフローが生成物（`content:generate`）を再生成し、`content:check` で鮮度を確かめる。
+4. `publish` ジョブが変更範囲を検査し直し、`author` と同じ `develop` のコミットから `chore/issue-<N>-content-<domain>-<topic>` を作って push し、`develop` 向け PR を作る。PR 本文には Claude による執筆と内容レビューの要約が入る。作業ブランチで CI を手動実行し、Issue に PR の URL をコメントする。
 5. オーナーが PR の本文・設問・正解・解説を確認してマージする。マージ後のデプロイと D1 同期は `deploy.yml` が行う。
 
 ### 8.2 起動条件と権限
@@ -249,12 +249,12 @@ Jev wrapper は、共通ローダー `.ai/scripts/load-secrets.sh` の Jev 用�
 | --- | --- |
 | トリガー | `issues` の `labeled`（ラベル名 `content-request`）と、Issue 番号を指定した手動実行（`workflow_dispatch`） |
 | 起動できる人 | 実行者がリポジトリのオーナーで、Issue もオーナーが書いた open の Issue の場合だけ。判定は `scripts/content-request.mjs prepare` でも行う |
-| `author` ジョブ | `contents: read`・`issues: read`。Claude は `--permission-mode dontAsk` と許可ツールの一覧で動き、push・commit・`gh`・Web 取得を使えない |
-| 変更範囲 | `content/` 配下の Markdown の追加と変更だけ。削除・改名・範囲外の変更があれば PR を作らずに失敗する（両ジョブで検査） |
+| `author` ジョブ | `contents: read`・`issues: read`。Claude は `--permission-mode dontAsk` と許可ツールの一覧で動く。編集は `content/**` だけ、Bash は `pnpm content:validate` と読み取り系の `ls`・`git status`・`git diff` だけで、`.claude/settings.json` の allow のうち `pnpm install`・`pnpm test` などは拒否する。push・commit・`gh`・Web 取得は使えない |
+| 変更範囲 | 依頼された `content/<domain>/<topic>/` 直下の Markdown（通常ファイル）の追加・変更と、生成物 `apps/api/src/content-estimates.ts`・`apps/web/src/lib/generated-content.ts` の変更だけ。削除・改名・symlink・範囲外の変更があれば PR を作らずに失敗する（両ジョブで検査） |
 | `publish` ジョブ | `contents: write`・`pull-requests: write`・`issues: write`・`actions: write`。Claude と第三者の依存を実行しない |
 | 既存ブランチ | 同名の作業ブランチがあれば Claude を起動する前に止まる。force push はしない |
 
-`GITHUB_TOKEN` で作った PR では `pull_request` の CI が起動しないため、`publish` ジョブが `ci.yml` を作業ブランチに対して手動実行する。結果は PR の checks に表示される。
+`GITHUB_TOKEN` で作った PR では `pull_request` の CI が起動しないため、`publish` ジョブが `ci.yml` を作業ブランチに対して手動実行する。結果は作業ブランチの先頭コミットの checks に付く。手動実行の CI では `develop` 向け PR 限定の architecture 検査が走らないが、変更範囲が教材と生成物に限られるため Knowledge Graph は変わらない。
 
 ### 8.3 Issue の書き方
 
@@ -280,6 +280,8 @@ gh issue create --title "[Content] <テーマ>" --label content-request --body-f
 
 ### 8.4 初回設定（オーナーが行う）
 
+`issues` と `workflow_dispatch` はデフォルトブランチ（`main`）にあるワークフローで起動するため、この自動化は `develop` から `main` へリリースした後に有効になる。ワークフローの定義は `main`、教材の土台と `scripts/content-request.mjs` は `develop` のものを使うので、両方の変更は同じリリースで反映する。
+
 1. 自身のターミナルで `claude setup-token` を実行し、Claude サブスクリプションの OAuth トークンを発行する。トークンをチャットや共有ファイルへ貼らない。
 2. リポジトリの Settings → Secrets and variables → Actions で、Repository secret `CLAUDE_CODE_OAUTH_TOKEN` にトークンを登録する。
 3. Settings → Actions → General の Workflow permissions で、「Allow GitHub Actions to create and approve pull requests」を有効にする（`GITHUB_TOKEN` で PR を作るため）。
@@ -287,7 +289,7 @@ gh issue create --title "[Content] <テーマ>" --label content-request --body-f
 
 ### 8.5 失敗したとき
 
-- 実行ログで、どのステップが失敗したかを確認する。Issue 本文の不備（必須項目の空欄、領域・トピックの形式）は `Read the content request` で止まる。
+- 実行ログで、どのステップが失敗したかを確認する。Issue 本文の不備（必須項目の空欄、領域・トピックの形式）は `Read the content request` で、内容レビューが pass にならなかった場合は `Require a passing content review` で止まる。
 - 直したら、Actions の「Content request」を Issue 番号を指定して手動実行するか、ラベルを外して付け直す。
 - 作業ブランチが残っている場合は、そのブランチで続けるか、削除してから再実行する。
 
