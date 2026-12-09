@@ -24,8 +24,11 @@ export function parseApiResponse<T>(schema: { parse(data: unknown): T }, respons
   return schema.parse(response)
 }
 
+/** hono の ClientResponse は Response に代入できないため、requestJson が使う部分だけを受け取る。 */
+type JsonResponse = Pick<Response, 'ok'> & { json(): Promise<unknown> }
+
 export async function requestJson(
-  request: () => Promise<Response>,
+  request: () => Promise<JsonResponse>,
   errorMessage: string,
 ): Promise<unknown> {
   const response = await request()

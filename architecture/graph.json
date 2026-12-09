@@ -226,8 +226,8 @@
       "lines": 19
     },
     "apps/web/src/lib/api.ts": {
-      "sha256": "80b7a526a96f0f1bf96ff479165e22a4f5edfc0459393f1389505192f40d7a36",
-      "lines": 39
+      "sha256": "3badbf4f9fb50c530c9639095f610f2d5f488630776e365a7f698b47d254c871",
+      "lines": 42
     },
     "apps/web/wrangler.jsonc": {
       "sha256": "e19c491df4ae5852cb4cc8133754246a2bba38630c87cd629ec7b8d15f140831",
