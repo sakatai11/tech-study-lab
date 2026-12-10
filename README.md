@@ -133,7 +133,7 @@ tech-study-lab/
 
 ## ローカルで動かす
 
-必要なもの：Node.js 22.13.0 以上、pnpm 9
+必要なもの：Node.js 22.24.0 以上、pnpm 9
 
 ```bash
 pnpm install
