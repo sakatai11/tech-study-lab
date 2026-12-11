@@ -2,6 +2,7 @@
 export const estimatedMinutesByLesson = {
   'backend-auth-01': 18,
   'frontend-react-01': 18,
+  'frontend-vue-01': 20,
   'security-csrf-01': 18,
   'security-sql-injection-01': 18,
   'security-xss-01': 18,
