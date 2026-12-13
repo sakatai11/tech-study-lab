@@ -38,8 +38,7 @@
   "pnpm": {
     "onlyBuiltDependencies": ["esbuild", "workerd"],
     "overrides": {
-      "vitest>vite": "6.4.6",
-      "vite-node>vite": "6.4.6"
+      "@cloudflare/vitest-pool-workers>wrangler": "4.172.1"
     }
   },
   "devDependencies": {
