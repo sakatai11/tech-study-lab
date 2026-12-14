@@ -6,7 +6,7 @@
 
 ## 背景
 
-Web の feature API wrapper は、Server loader と Client hook の両方から呼ばれ、API 応答を共有 Zod スキーマで `parse` してから返していた（`docs/design.md` の「共有 Zod による入出力検証」）。Issue #220 で Workers Free の検証 Web を再測定したところ、`/home` の HTML / RSC で `Worker exceeded CPU time limit.` が再発した。Workers Free の CPU 上限は 1 request あたり 10 ms だが、検証 Web の `/home` HTML は CPU 時間の中央値が 37 ms だった。
+Web の feature API wrapper は、Server loader と Client hook の両方から呼ばれ、API 応答を共有 Zod スキーマで `parse` してから返していた（`docs/design.md` の「共有 Zod による入出力検証」）。Workers Free の検証 Web を再測定したところ、`/home` の HTML / RSC で `Worker exceeded CPU time limit.` が再発した。Workers Free の CPU 上限は 1 request あたり 10 ms だが、検証 Web の `/home` HTML は CPU 時間の中央値が 37 ms だった。
 
 検証 Web とローカルの CPU プロファイルでは、応答の Zod 検証が `/home` の RSC 1 request あたり約 3.5 ms を占めた。`/home` は 5 つの API 応答を検証し、182 日分のヒートマップは要素ごとの日付 refine と連続性の `superRefine` を通る。他の画面も同じ wrapper で応答を検証している。
 
@@ -15,7 +15,7 @@ Server loader は、名前付き Service Binding で同じリリースの API Wo
 検討した代替案と却下理由:
 
 - 全経路で検証を維持し、スキーマの refine を軽くする: 削れるのは 1 ms 前後で、10 ms 枠に対する効果が小さい。
-- 有料プランへの変更: Issue #220 の制約（Workers Free の継続）に反する。
+- 有料プランへの変更: Workers Free を継続するという制約に反する。
 - Zod のメジャー更新: API の `zValidator`、content の検証など影響範囲が広く、CPU 軽減の根拠がない処理まで巻き込む。
 
 ## 決定
