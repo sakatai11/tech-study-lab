@@ -15,10 +15,12 @@ import { createPublicApiApp } from './index'
 import type { PlatformRateLimiter } from './persistent-write-rate-limit'
 import { SrsConflictError } from './services/errors'
 
-declare module 'cloudflare:test' {
-  interface ProvidedEnv {
-    DB: D1Database
-    WEB_ORIGIN: string
+declare global {
+  namespace Cloudflare {
+    interface Env {
+      DB: D1Database
+      WEB_ORIGIN: string
+    }
   }
 }
 

@@ -4,7 +4,7 @@
   "private": true,
   "packageManager": "pnpm@9.15.0",
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=22.24.0"
   },
   "scripts": {
     "typecheck": "pnpm -r typecheck",
@@ -38,8 +38,7 @@
   "pnpm": {
     "onlyBuiltDependencies": ["esbuild", "workerd"],
     "overrides": {
-      "vitest>vite": "6.4.6",
-      "vite-node>vite": "6.4.6"
+      "@cloudflare/vitest-pool-workers>wrangler": "4.172.1"
     }
   },
   "devDependencies": {

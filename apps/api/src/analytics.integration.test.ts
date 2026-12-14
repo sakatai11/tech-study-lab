@@ -14,13 +14,6 @@ import { FIXED_USER_ID } from './fixed-user'
 import { createPublicApiApp } from './index'
 import type { PlatformRateLimiter } from './persistent-write-rate-limit'
 
-declare module 'cloudflare:test' {
-  interface ProvidedEnv {
-    DB: D1Database
-    WEB_ORIGIN: string
-  }
-}
-
 function migrationQueries(sql: string): string[] {
   return sql
     .split('--> statement-breakpoint')

@@ -19,6 +19,13 @@ export const bundledContent = {
       body: '\nReact でユーザーインターフェースを組み立てるための基本的な考え方を学びます。宣言的 UI と state の関係、再レンダリングの仕組み、リストの key、useEffect の使いどころを、よくある落とし穴とあわせて身につけましょう。\n',
     },
     {
+      topic: 'vue',
+      title: 'Vue 3 の基礎',
+      order: 1,
+      relativePath: 'frontend/vue/index.md',
+      body: '\nVue 3 の Composition API で画面を組み立てるための基本を学びます。ref・reactive・computed・watch によるリアクティビティの仕組みを React の state と比べながら整理し、分割代入や `.value` まわりのよくある落とし穴とあわせて身につけましょう。\n',
+    },
+    {
       topic: 'csrf',
       title: 'CSRF（クロスサイトリクエストフォージェリ）',
       order: 1,
@@ -267,6 +274,121 @@ export const bundledContent = {
       ],
       relativePath: 'frontend/react/frontend-react-01.md',
       body: "\n# state と再レンダリングの基本\n\nReact では、画面は「現在の state から計算される結果」です。この教材では、state がどのように画面へ反映されるか、そしてよくある落とし穴(更新のタイミング、直接変更、key、useEffect の使いすぎ)を整理します。\n\n## 宣言的 UI と state\n\n従来の DOM 操作では、「ボタンが押されたら、この要素を探して、テキストを書き換えて……」と手順を書きました(命令的)。React では、**state ごとに画面がどう見えるか**を記述します(宣言的)。\n\n```tsx\nimport { useState } from 'react'\n\nexport function Counter() {\n  const [count, setCount] = useState(0)\n\n  return (\n    <button onClick={() => setCount(count + 1)}>\n      クリック数: {count}\n    </button>\n  )\n}\n```\n\n`useState` は、レンダーをまたいで保持される値(state)と、それを更新する関数の組を返します。`setCount` を呼ぶと React は **コンポーネント関数をもう一度呼び出し(再レンダリング)**、新しい state に対応する JSX を得て、前回との差分だけを DOM に反映します。\n\nここで重要なのは、通常の変数は再レンダリングのたびに作り直されるので、値を覚えておけないという点です。また、コンポーネントの外やローカルの変数をいくら書き換えても、React はそれを検知しません。**画面に影響する値は state にし、state の更新関数を通して変える**のが基本です。\n\n## state 更新は「次のレンダー」で反映される\n\n初学者がよくつまずくのが、`setCount` を呼んだ直後も変数 `count` は変わらない、という点です。\n\n```tsx bad\nfunction handleClick() {\n  setCount(count + 1)\n  setCount(count + 1)\n  setCount(count + 1)\n  console.log(count) // クリック前が 0 なら 0\n}\n```\n\n各レンダーでは、`count` はそのレンダー時点のスナップショットとして固定されています。`setCount(count + 1)` は「次のレンダーで state を `count + 1` にしてほしい」と React に依頼するだけで、実行中のハンドラ内の `count` は書き換わりません。上の例は3回とも `setCount(0 + 1)` を依頼するので、結果は 1 です。イベントハンドラ内の複数の更新はまとめて処理され(バッチ処理)、再レンダリングは1回になります。React 18 以降は、Promise や setTimeout の中で呼んだ更新も同様にまとめられます。\n\n直前の state をもとに更新したいときは、**更新関数**を渡します。\n\n```tsx good\nfunction handleClick() {\n  setCount((c) => c + 1)\n  setCount((c) => c + 1)\n  setCount((c) => c + 1)\n}\n```\n\n更新関数は、キューに積まれた直前の更新を反映した値を引数として受け取ります。3回呼べば、結果は +3 です。「前の値に基づいて次の値を決める」更新では、更新関数を使うと意図どおりに動きます。\n\n## state はイミュータブルに更新する\n\nReact は、新旧の state を `Object.is` で比較して、変化があったかを判断します。オブジェクトや配列は **参照**で比較されるため、中身を直接書き換えても参照は同じままです。\n\n```tsx\nconst [todos, setTodos] = useState<string[]>([])\n\nfunction addBad(text: string) {\n  todos.push(text)   // 既存の配列を直接変更\n  setTodos(todos)    // 同じ参照なので、変更なしと判断され得る\n}\n\nfunction addGood(text: string) {\n  setTodos([...todos, text]) // 新しい配列を作って渡す\n}\n```\n\n`addBad` は React にとって「同じ値が渡された」ので、再レンダリングされないことがあります。直接変更は、メモ化(`memo` など)による最適化や、前の state との比較も壊します。オブジェクトも同様に、新しいオブジェクトを作って渡します。\n\n```tsx\nsetUser({ ...user, name: '新しい名前' })\n```\n\n> [!TIP]\n> 配列では `push` / `splice` / `sort` のような元の配列を変える操作ではなく、スプレッド構文、`filter`、`map`、`toSorted` など新しい配列を返す操作を使います。ネストが深い場合は、変更する経路すべてで新しいオブジェクトを作る必要があります。\n\n## リストの key\n\n配列を `map` で描画するときは、各要素に `key` が必要です。key は、**前回と今回のレンダーで、どの要素が同じものか**を React が判断するための識別子です。\n\n```tsx\n// 推奨: データ固有の安定した ID\n{todos.map((todo) => (\n  <TodoItem key={todo.id} todo={todo} />\n))}\n\n// 避ける: 位置を key にする\n{todos.map((todo, index) => (\n  <TodoItem key={index} todo={todo} />\n))}\n```\n\nインデックスを key にすると、key は「データ」ではなく「位置」と結びつきます。先頭に項目を追加したり並べ替えたりすると、同じ key の要素が別のデータに割り当たります。このとき、`TodoItem` 内部に state(入力途中のテキスト、チェック状態など)があると、**state が位置に残ったまま、表示されるデータだけが入れ替わる**といったバグになります。\n\nkey は兄弟要素の間で一意であればよく、データの ID を使うのが基本です。key は特別な属性で、props としては子に渡されません。また、`Math.random()` のように毎回変わる値を key にすると、毎回要素が作り直され、state も失われるため避けます。逆に、key を変えると state をリセットできる、という使い方もあります。\n\n## useEffect は「外部との同期」のためのもの\n\n`useEffect` は、描画が画面に反映された後に実行される処理で、サーバー通信、タイマー、DOM の外の仕組みとの同期など **React の外側の世界と同期する**ために使います。\n\n```tsx\nuseEffect(() => {\n  const id = setInterval(() => setSeconds((s) => s + 1), 1000)\n  return () => clearInterval(id) // クリーンアップ\n}, [])\n```\n\n### 依存配列\n\n第2引数の依存配列は、「この effect が参照するリアクティブな値」の一覧です。\n\n- 配列内の値が前回から変わったときだけ、effect が再実行されます。\n- 空配列 `[]` は、依存する値がないという宣言で、マウント後に1回だけ実行します(開発時の Strict Mode ではマウント・アンマウント・マウントが確認のために行われます)。\n- effect 内で使う props・state・それらから計算された値は、依存配列に含めます。含めないと、古い値を参照し続けるバグになります。lint の警告を黙らせるために依存を外すのではなく、effect の設計を見直します。\n\n### 派生値は effect で作らない\n\nprops や state から計算できる値を、effect で別の state に写すのは典型的な誤りです。\n\n```tsx\n// 避ける: 冗長な state と effect\nconst [fullName, setFullName] = useState('')\nuseEffect(() => {\n  setFullName(firstName + ' ' + lastName)\n}, [firstName, lastName])\n\n// 推奨: レンダー中に計算する\nconst fullName = firstName + ' ' + lastName\n```\n\n前者は、一度古い `fullName` で描画されたあと、effect で state を更新して再度レンダリングされるので、余計な描画と不整合の可能性を生みます。計算できるものは、レンダー中に計算します。計算が重い場合のみ `useMemo` を検討します。\n\n> [!TIP]\n> また、ボタンクリックに対する処理のように、特定のユーザー操作が原因の処理は、effect ではなくイベントハンドラに書くのが適切です。\n\n## まとめ\n\n- 画面は state から計算される。画面に影響する値は state にして、更新関数経由で変える。\n- 更新は次のレンダーで反映される。直前の値に基づく更新は更新関数を使う。\n- state は直接変更せず、新しいオブジェクト・配列を作って渡す。\n- リストの key は、データ固有の安定した ID にする。インデックスは避ける。\n- useEffect は外部との同期用。依存配列は正直に書き、派生値はレンダー中に計算する。\n",
+    },
+    {
+      domain: 'frontend',
+      topic: 'vue',
+      lessonId: 'frontend-vue-01',
+      title: 'Vue 3 のリアクティビティ（ref・reactive・computed・watch）',
+      estimatedMinutes: 20,
+      questions: [
+        {
+          id: 'frontend-vue-01-q1',
+          type: 'mcq',
+          prompt:
+            'count = ref(0) のコンポーネントで、クリックハンドラ内で count.value++ を3回実行し、その直後に console.log(count.value) を実行しました。1回クリックしたとき、console.log の出力と画面の表示はどうなりますか？',
+          choices: [
+            'console.log は 0 を出力し、画面は 1 になる',
+            'console.log は 3 を出力し、画面は 3 になる。ただし DOM の書き換えはハンドラの実行後にまとめて行われる',
+            'console.log は 3 を出力するが、画面は再レンダリングされず 0 のまま',
+            'console.log は 3 を出力し、DOM は count.value++ のたびに同期的に3回書き換わる',
+          ],
+          answerIndex: 1,
+          explanation:
+            'Vue の ref は値を即座に書き換えるので、直後の console.log は 3 を出力し、画面も 3 になります。一方、DOM の更新は同じティックの変更をまとめて、次のティックで1回だけ行います（書き換え後の DOM を読みたいときは nextTick を待ちます）。console.log が 0 になり表示が 1 になるのは、レンダー時点のスナップショットを持つ React の setCount(count + 1) の挙動で、Vue には当てはまりません。count.value を書き換えれば Vue が変更を検知するので、再レンダリングされないという考えも誤りです。また DOM は変更のたびに同期的に書き換わるのではなく、まとめて更新されます。',
+        },
+        {
+          id: 'frontend-vue-01-q2',
+          type: 'mcq',
+          prompt:
+            'Vue の `<script setup>` と React の関数コンポーネントの違いとして正しいものはどれですか？',
+          choices: [
+            'どちらも状態が変わるたびに関数全体が再実行されるので、変数の扱いは同じでよい',
+            'Vue の `<script setup>` は状態が変わるたびに再実行されるので、computed の代わりに普通の変数で派生値を計算すればよい',
+            'React の関数本体はコンポーネントごとに1回だけ実行され、Vue はレンダーのたびに実行される',
+            'Vue の `<script setup>` はコンポーネントのインスタンスごとに1回だけ実行され、状態が変わったときに再実行されるのはテンプレート（レンダー関数）である',
+          ],
+          answerIndex: 3,
+          explanation:
+            'Vue の `<script setup>` はインスタンスの作成時に1回だけ実行され、その後は ref や reactive の変更に応じてテンプレートから作られたレンダー関数だけが再実行されます。このため、setup 内で `const fullName = first.value + last.value` のように普通の変数で計算すると、初回の値のまま更新されません。派生値には computed を使います。「どちらも毎回再実行される」「Vue は毎回再実行される」という選択肢は、React の感覚をそのまま持ち込んだ誤解です。React と Vue を逆にした選択肢も誤りで、レンダーのたびに関数本体が再実行されるのは React のほうです。',
+        },
+        {
+          id: 'frontend-vue-01-q3',
+          type: 'mcq',
+          prompt: '`const count = ref(0)` について、`.value` の扱いとして正しいものはどれですか？',
+          choices: [
+            'script 内では count.value で読み書きし、テンプレートではトップレベルの ref が自動でアンラップされるので `{{ count }}` と書ける',
+            'script 内でもテンプレートでも、常に count.value と書かなければならない',
+            'script 内では count と書けば自動でアンラップされ、テンプレートでは `{{ count.value }}` と書く必要がある',
+            'count.value は読み取り専用なので、更新するときは count = 1 のように変数そのものに代入する',
+          ],
+          answerIndex: 0,
+          explanation:
+            'ref は値を `.value` プロパティに入れたオブジェクトで、Vue は `.value` の読み書きを追跡して変更を検知します。script 内では count.value で読み書きし、テンプレートではトップレベルの ref が自動でアンラップされるので `{{ count }}` と書けます。テンプレートでも常に `.value` が必要という選択肢と、script とテンプレートの扱いを逆にした選択肢は誤りです。ref の `.value` は書き換え可能で、更新は count.value = 1 のように行います。`const` で宣言した count そのものに代入することはできず、代入できたとしても ref との結びつきが切れて変更を検知できません。',
+        },
+        {
+          id: 'frontend-vue-01-q4',
+          type: 'mcq',
+          prompt:
+            '`const state = reactive({ count: 0 })` から `let { count } = state` と分割代入し、ボタンで count++ を実行しても画面が更新されません。原因と対処として最も適切なのはどれですか？',
+          choices: [
+            'reactive はプリミティブを扱えないため、count を reactive({ value: 0 }) に包み直す',
+            'DOM の更新が非同期なので、count++ の後に nextTick を呼べば画面が更新される',
+            '分割代入で取り出した count はただの数値になり、Proxy との結びつきが切れている。state.count のまま使うか、toRefs(state) で ref として取り出す',
+            'reactive は浅いリアクティビティなので、shallowReactive に置き換える',
+          ],
+          answerIndex: 2,
+          explanation:
+            'reactive は元のオブジェクトを Proxy で包み、プロパティへのアクセスを追跡します。分割代入すると、その時点の値（数値の 0）がローカル変数にコピーされるだけで、Proxy を経由しなくなるため変更を検知できません。state.count のまま読み書きするか、toRefs(state) で各プロパティを ref として取り出すのが対処です。reactive({ value: 0 }) に包み直しても、また分割代入すれば同じ問題が起きます。nextTick は DOM の更新を待つためのもので、検知されていない変更を反映させる仕組みではありません。reactive はネストしたオブジェクトまで深く追跡するので浅いという説明は誤りで、shallowReactive はさらに追跡範囲を狭めるものです。',
+        },
+        {
+          id: 'frontend-vue-01-q5',
+          type: 'mcq',
+          prompt:
+            '`const todos = ref<string[]>([])` に項目を追加する書き方について、正しいものはどれですか？',
+          choices: [
+            'todos.value.push(text) と直接変更してよい。ref に入れた配列は深くリアクティブになり、変更が検知される',
+            'React と同じく、todos.value = [...todos.value, text] のように必ず新しい配列を作らないと画面が更新されない',
+            'push で変更した後に triggerRef(todos) を呼ばないと、ref の中身の変更は検知されない',
+            '配列は ref に入れられないため、reactive で持つ必要がある',
+          ],
+          answerIndex: 0,
+          explanation:
+            'ref にオブジェクトや配列を入れると、中身は reactive と同じように深くリアクティブになります。そのため todos.value.push(text) のような直接の変更でも Vue が検知して画面を更新します。React では同じ参照を渡すと変更なしと判断され得るので新しい配列を作りますが、Vue では必須ではありません（新しい配列を代入する書き方も動きます）。triggerRef は、中身を追跡しない shallowRef を手動で更新通知するための関数で、通常の ref には不要です。配列は ref にも reactive にも入れられます。',
+        },
+        {
+          id: 'frontend-vue-01-q6',
+          type: 'mcq',
+          prompt:
+            '契約の一覧 contracts（ref）と検索語 keyword（ref）から、絞り込んだ一覧を表示したいとします。Vue の考え方に沿った実装はどれですか？',
+          choices: [
+            'filtered を ref にし、watch で contracts と keyword を監視して filtered.value を書き換える',
+            'setup 内で const filtered = contracts.value.filter(...) と一度だけ計算する',
+            'filtered を ref にし、computed の getter の中で filtered.value に絞り込み結果を代入する',
+            'const filtered = computed(() => contracts.value.filter((c) => c.title.includes(keyword.value))) と書く',
+          ],
+          answerIndex: 3,
+          explanation:
+            '既存の状態から計算できる値（派生値）は computed にするのが基本です。computed は参照した ref を依存として自動で追跡し、依存が変わったときだけ再計算して結果をキャッシュします。watch で別の ref に書き写す方法は、既定では作成直後に実行されないので最初は空のままになり、ref の配列を監視しても push のような中身の変更には反応しません（immediate や deep が要ります）。それらを付けても状態が二重になり、同期の漏れや余計な更新の原因になります。これは React で派生値を useEffect と state で作るのと同じ誤りです。setup は1回しか実行されないため、普通の変数で計算すると初回の結果のまま更新されません。computed の getter は計算だけにする場所で、別の ref への代入のような副作用を書くと、いつ実行されるかに依存した壊れやすいコードになります。',
+        },
+        {
+          id: 'frontend-vue-01-q7',
+          type: 'mcq',
+          prompt:
+            '`const state = reactive({ count: 0 })` の count が変わったときにログを送りたいとします。watch の使い方として正しいものはどれですか？',
+          choices: [
+            'watch(state.count, cb) と書けば、count が変わるたびに cb が呼ばれる',
+            'watch(() => state.count, cb) とゲッター関数を渡す。cb は既定では値が変わったときに呼ばれ、作成直後にも実行したいときは immediate オプションを付ける',
+            'watch(() => state.count, cb) と書くと、cb は作成直後に必ず1回実行される',
+            'watch は ref しか監視できないので、count を ref に作り直す必要がある',
+          ],
+          answerIndex: 1,
+          explanation:
+            'watch のソースには ref、reactive オブジェクト、ゲッター関数、それらの配列を渡せます。state.count を直接渡すと、その時点の数値（0）を渡すだけになり、監視できません。プロパティを監視するときは () => state.count のようなゲッター関数を渡します。watch は既定で遅延実行され、cb は値が変わったときに呼ばれます。作成直後にも実行したいときは { immediate: true } を指定します。作成直後に必ず実行されるのは watchEffect の性質で、watch の既定ではありません。reactive オブジェクトやゲッターも監視できるので、ref に作り直す必要はありません。',
+        },
+      ],
+      relativePath: 'frontend/vue/frontend-vue-01.md',
+      body: "\n# Vue 3 のリアクティビティ（ref・reactive・computed・watch）\n\nVue 3 の Composition API では、画面に影響する値を **リアクティブな値** として持ち、Vue がその読み書きを追跡して画面を更新します。この教材では、React の state と比べながら、ref・reactive・computed・watch の役割と、よくある落とし穴を整理します。React の考え方はフロントエンド領域の「state と再レンダリングの基本」のレッスンを前提にしています。\n\n## React と Vue の更新モデルの違い\n\nReact と Vue は、どちらも「状態が変わったら画面を更新する」宣言的 UI ですが、変化の気づき方が違います。\n\n| 観点 | React | Vue 3 |\n| --- | --- | --- |\n| 変化の検知 | setState が呼ばれたことで知る | 値の読み書きを Proxy や getter/setter で追跡して知る |\n| 再実行される範囲 | 関数コンポーネント全体（レンダーのたび） | テンプレートから作られたレンダー関数。`<script setup>` は1回だけ |\n| 値の書き換え | 次のレンダーで反映。実行中のハンドラの値はスナップショット | その場で書き換わる。DOM の更新は次のティックでまとめて行う |\n| 配列・オブジェクト | 新しい参照を作って渡す（イミュータブル） | 直接変更しても検知される |\n| 派生値 | レンダー中に計算する（重ければ useMemo） | computed |\n\nいちばん大きな違いは、**`<script setup>` はコンポーネントごとに1回しか実行されない**ことです。React では関数本体がレンダーのたびに再実行されるので、普通の変数で派生値を計算できました。Vue で同じことをすると、初回の値のまま更新されません。\n\n## ref は値を `.value` に入れた箱\n\n`ref` は、値を `.value` プロパティに入れたオブジェクトを返します。Vue は `.value` の読み取りを「この値に依存している」と記録し、書き込みを「変わった」と検知します。\n\n```vue\n<script setup lang=\"ts\">\nimport { ref } from 'vue'\n\nconst count = ref(0)\n\nfunction increment() {\n  count.value++\n  count.value++\n  count.value++\n  console.log(count.value) // 3\n}\n</script>\n\n<template>\n  <!-- トップレベルの ref は自動でアンラップされる -->\n  <button @click=\"increment\">クリック数: {{ count }}</button>\n</template>\n```\n\n- script の中では `count.value` で読み書きします。`count` そのものは箱なので、`count + 1` と書いても数値の計算にはなりません（TypeScript では型エラーになります）。\n- テンプレートでは、トップレベルの ref が自動でアンラップされるので `{{ count }}` と書けます。\n- 値はその場で書き換わるので、直後の `console.log` は 3 です。React の `setCount(count + 1)` を3回呼んで 1 になる挙動とは違います。\n\nDOM の書き換えは、同じティックで起きた変更をまとめて次のティックで1回だけ行います。変更後の DOM を読みたいときは `await nextTick()` を待ちます。\n\nref にオブジェクトや配列を入れると、中身も深くリアクティブになります。そのため `todos.value.push(text)` のような直接の変更でも画面が更新されます。React のように毎回新しい配列を作る必要はありません。\n\n## reactive はオブジェクトを Proxy で包む\n\n`reactive` はオブジェクトを Proxy で包み、プロパティへのアクセスを追跡します。`.value` が要らないので、フォームの入力値のようにまとまった状態を扱うときに読みやすくなります。\n\n```ts\nimport { reactive } from 'vue'\n\nconst form = reactive({ title: '', amount: 0 })\nform.title = '業務委託契約' // .value は不要\n```\n\nただし、reactive には次の制限があります。\n\n- オブジェクト（配列・Map などを含む）にしか使えません。数値や文字列などのプリミティブには ref を使います。\n- 変数ごと新しいオブジェクトに置き換えると、元の Proxy との結びつきが切れます。\n- 分割代入すると、取り出した値はただの値になり、リアクティビティが失われます。\n\n```ts bad\nimport { reactive } from 'vue'\n\nconst state = reactive({ count: 0 })\nlet { count } = state // count はただの数値 0\n\nfunction increment() {\n  count++ // state.count は変わらず、画面も更新されない\n}\n```\n\n```ts good\nimport { reactive, toRefs } from 'vue'\n\nconst state = reactive({ count: 0 })\nconst { count } = toRefs(state) // 各プロパティを ref として取り出す\n\nfunction increment() {\n  count.value++ // state.count も更新され、画面に反映される\n}\n```\n\n分割代入は Proxy を経由せずに、その時点の値をローカル変数へコピーします。`toRefs` は各プロパティを「元のオブジェクトのプロパティを読み書きする ref」に変換するので、結びつきが保たれます。\n\n> [!TIP]\n> ref と reactive で迷ったら、まず ref に統一するのが無難です。ref はプリミティブにもオブジェクトにも使え、置き換えや分割代入で結びつきが切れる心配が少なくなります。\n\n## 派生値は computed にする\n\n既存の状態から計算できる値は、`computed` にします。computed は計算中に読んだ ref や reactive を依存として自動で記録し、依存が変わったときだけ再計算して、結果をキャッシュします。\n\nここからのコード片では、`contracts` は契約の配列を持つ ref、`Contract` はその型として定義済みとし、`ref`・`computed`・`watch`・`reactive` の import は省略します。\n\n```ts bad\nconst keyword = ref('')\nconst filtered = ref<Contract[]>([])\n\n// 初回は空のまま。contracts.value.push(...) にも反応しない\n// immediate や deep を付けても、状態が二重になり書き写しの漏れや余計な更新の原因になる\nwatch([contracts, keyword], () => {\n  filtered.value = contracts.value.filter((c) => c.title.includes(keyword.value))\n})\n```\n\n```ts good\nconst keyword = ref('')\nconst filtered = computed(() =>\n  contracts.value.filter((c) => c.title.includes(keyword.value)),\n)\n```\n\nwatch で別の ref に書き写す書き方は、React で派生値を `useEffect` と state で作るのと同じ誤りです。また、setup は1回しか実行されないので、`const filtered = contracts.value.filter(...)` のように普通の変数で計算すると、初回の結果のまま更新されません。\n\ncomputed の getter には副作用（API 呼び出しや別の状態の書き換え）を書かず、計算だけにします。\n\n## watch と watchEffect は副作用のために使う\n\n`watch` と `watchEffect` は、状態の変化に応じて **Vue の外側で何かをする**ためのものです。API の呼び出し、ローカルストレージへの保存、ログの送信などが当てはまります。React の `useEffect` に近い役割です。\n\n```ts\nconst state = reactive({ count: 0 })\n\n// プロパティを監視するときはゲッター関数を渡す\nwatch(\n  () => state.count,\n  (next, prev) => {\n    console.log(`${prev} → ${next}`)\n  },\n)\n```\n\nwatch のソースには、ref、reactive オブジェクト、ゲッター関数、それらの配列を渡せます。\n\n> [!WARNING]\n> `watch(state.count, cb)` のようにプロパティを直接渡すと、その時点の数値を渡すだけになり、監視できません。reactive のプロパティを監視するときは `() => state.count` のようにゲッター関数で包みます。\n\nwatch と watchEffect の違いは次のとおりです。\n\n| | watch | watchEffect |\n| --- | --- | --- |\n| 依存の指定 | ソースを明示する | 実行中に読んだ値を自動で追跡する |\n| 初回の実行 | しない（`{ immediate: true }` で作成直後にも実行） | 作成直後に1回実行する |\n| 新旧の値 | コールバックで受け取れる | 受け取れない |\n\n監視する対象を明確にしたいときや、前の値と比べたいときは watch、参照している値すべてに反応すればよいときは watchEffect を使います。どちらも、派生値を作るためには使いません。\n\n## まとめ\n\n- Vue は値の読み書きを追跡して変化を知る。`<script setup>` は1回だけ実行され、変化に応じて再実行されるのはテンプレートのレンダー関数。\n- ref は script 内では `.value` で読み書きし、テンプレートではトップレベルの ref が自動でアンラップされる。値はその場で変わり、DOM の更新は次のティックでまとめて行われる。\n- reactive は分割代入や置き換えで結びつきが切れる。取り出すときは `toRefs` を使う。迷ったら ref に統一する。\n- 派生値は computed。watch と watchEffect は外部への副作用のために使い、プロパティの監視にはゲッター関数を渡す。\n\n## 手を動かす課題\n\n> [!NOTE]\n> Nuxt 3 は 2026年7月31日にサポートが終了しています。この課題は、Nuxt 3 で作られた既存のプロジェクトを読み書きする練習として、あえて v3 を使います。新しく本番のアプリを作るときは、サポート中のバージョンを選びます。\n\nこのレッスンの課題は、契約管理の小さなアプリの土台を Nuxt 3 で作り、ref と computed を実際に使うことです。コードはこのリポジトリではなく、自分の作業用リポジトリに置きます。\n\n1. Nuxt 3 の新しいプロジェクトを作ります。現在の初期化コマンドは既定で新しいメジャーバージョンを作るので、Nuxt 3 の公式ドキュメントのインストール手順に従い、v3 のテンプレートを指定します（例: `npm create nuxt@latest <プロジェクト名> -- -t v3`）。\n2. 契約の型（ID、契約名、取引先、契約期間の終了日、ステータス）を TypeScript で定義し、5件ほどの静的データを用意します。\n3. 契約一覧ページを作り、静的データを ref で持って表に表示します。\n4. 検索語の入力欄を置き、computed で契約名の絞り込み結果を表示します。\n5. ステータスで絞り込むセレクトボックスを追加し、検索語と組み合わせて同じ computed で絞り込みます。\n\n完了の目安は次のとおりです。\n\n- 開発サーバーで契約一覧が表示され、検索語とステータスで絞り込める。\n- 絞り込んだ一覧を ref と watch ではなく computed で作っている。\n- script 内の `.value` の有無と、テンプレートでの自動アンラップの違いを自分の言葉で説明できる。\n",
     },
     {
       domain: 'security',
@@ -756,6 +878,110 @@ export const bundledContent = {
       answerIndex: 0,
       explanation:
         'effect 内で参照する props・state などのリアクティブな値は、依存配列に含めるのが基本です。含めないと、effect が作られたときの古い値を参照し続けるバグになります。空配列は「マウント後に一度だけ」を意味し、最新の値は参照できません。無限ループは依存を外すのではなく、effect を見直して原因を解消します(派生値の計算や、イベントハンドラへの移動など)。effect は描画が反映された後に実行されるため、レンダーより前ではありません。',
+    },
+    {
+      id: 'frontend-vue-01-q1',
+      type: 'mcq',
+      prompt:
+        'count = ref(0) のコンポーネントで、クリックハンドラ内で count.value++ を3回実行し、その直後に console.log(count.value) を実行しました。1回クリックしたとき、console.log の出力と画面の表示はどうなりますか？',
+      choices: [
+        'console.log は 0 を出力し、画面は 1 になる',
+        'console.log は 3 を出力し、画面は 3 になる。ただし DOM の書き換えはハンドラの実行後にまとめて行われる',
+        'console.log は 3 を出力するが、画面は再レンダリングされず 0 のまま',
+        'console.log は 3 を出力し、DOM は count.value++ のたびに同期的に3回書き換わる',
+      ],
+      answerIndex: 1,
+      explanation:
+        'Vue の ref は値を即座に書き換えるので、直後の console.log は 3 を出力し、画面も 3 になります。一方、DOM の更新は同じティックの変更をまとめて、次のティックで1回だけ行います（書き換え後の DOM を読みたいときは nextTick を待ちます）。console.log が 0 になり表示が 1 になるのは、レンダー時点のスナップショットを持つ React の setCount(count + 1) の挙動で、Vue には当てはまりません。count.value を書き換えれば Vue が変更を検知するので、再レンダリングされないという考えも誤りです。また DOM は変更のたびに同期的に書き換わるのではなく、まとめて更新されます。',
+    },
+    {
+      id: 'frontend-vue-01-q2',
+      type: 'mcq',
+      prompt:
+        'Vue の `<script setup>` と React の関数コンポーネントの違いとして正しいものはどれですか？',
+      choices: [
+        'どちらも状態が変わるたびに関数全体が再実行されるので、変数の扱いは同じでよい',
+        'Vue の `<script setup>` は状態が変わるたびに再実行されるので、computed の代わりに普通の変数で派生値を計算すればよい',
+        'React の関数本体はコンポーネントごとに1回だけ実行され、Vue はレンダーのたびに実行される',
+        'Vue の `<script setup>` はコンポーネントのインスタンスごとに1回だけ実行され、状態が変わったときに再実行されるのはテンプレート（レンダー関数）である',
+      ],
+      answerIndex: 3,
+      explanation:
+        'Vue の `<script setup>` はインスタンスの作成時に1回だけ実行され、その後は ref や reactive の変更に応じてテンプレートから作られたレンダー関数だけが再実行されます。このため、setup 内で `const fullName = first.value + last.value` のように普通の変数で計算すると、初回の値のまま更新されません。派生値には computed を使います。「どちらも毎回再実行される」「Vue は毎回再実行される」という選択肢は、React の感覚をそのまま持ち込んだ誤解です。React と Vue を逆にした選択肢も誤りで、レンダーのたびに関数本体が再実行されるのは React のほうです。',
+    },
+    {
+      id: 'frontend-vue-01-q3',
+      type: 'mcq',
+      prompt: '`const count = ref(0)` について、`.value` の扱いとして正しいものはどれですか？',
+      choices: [
+        'script 内では count.value で読み書きし、テンプレートではトップレベルの ref が自動でアンラップされるので `{{ count }}` と書ける',
+        'script 内でもテンプレートでも、常に count.value と書かなければならない',
+        'script 内では count と書けば自動でアンラップされ、テンプレートでは `{{ count.value }}` と書く必要がある',
+        'count.value は読み取り専用なので、更新するときは count = 1 のように変数そのものに代入する',
+      ],
+      answerIndex: 0,
+      explanation:
+        'ref は値を `.value` プロパティに入れたオブジェクトで、Vue は `.value` の読み書きを追跡して変更を検知します。script 内では count.value で読み書きし、テンプレートではトップレベルの ref が自動でアンラップされるので `{{ count }}` と書けます。テンプレートでも常に `.value` が必要という選択肢と、script とテンプレートの扱いを逆にした選択肢は誤りです。ref の `.value` は書き換え可能で、更新は count.value = 1 のように行います。`const` で宣言した count そのものに代入することはできず、代入できたとしても ref との結びつきが切れて変更を検知できません。',
+    },
+    {
+      id: 'frontend-vue-01-q4',
+      type: 'mcq',
+      prompt:
+        '`const state = reactive({ count: 0 })` から `let { count } = state` と分割代入し、ボタンで count++ を実行しても画面が更新されません。原因と対処として最も適切なのはどれですか？',
+      choices: [
+        'reactive はプリミティブを扱えないため、count を reactive({ value: 0 }) に包み直す',
+        'DOM の更新が非同期なので、count++ の後に nextTick を呼べば画面が更新される',
+        '分割代入で取り出した count はただの数値になり、Proxy との結びつきが切れている。state.count のまま使うか、toRefs(state) で ref として取り出す',
+        'reactive は浅いリアクティビティなので、shallowReactive に置き換える',
+      ],
+      answerIndex: 2,
+      explanation:
+        'reactive は元のオブジェクトを Proxy で包み、プロパティへのアクセスを追跡します。分割代入すると、その時点の値（数値の 0）がローカル変数にコピーされるだけで、Proxy を経由しなくなるため変更を検知できません。state.count のまま読み書きするか、toRefs(state) で各プロパティを ref として取り出すのが対処です。reactive({ value: 0 }) に包み直しても、また分割代入すれば同じ問題が起きます。nextTick は DOM の更新を待つためのもので、検知されていない変更を反映させる仕組みではありません。reactive はネストしたオブジェクトまで深く追跡するので浅いという説明は誤りで、shallowReactive はさらに追跡範囲を狭めるものです。',
+    },
+    {
+      id: 'frontend-vue-01-q5',
+      type: 'mcq',
+      prompt:
+        '`const todos = ref<string[]>([])` に項目を追加する書き方について、正しいものはどれですか？',
+      choices: [
+        'todos.value.push(text) と直接変更してよい。ref に入れた配列は深くリアクティブになり、変更が検知される',
+        'React と同じく、todos.value = [...todos.value, text] のように必ず新しい配列を作らないと画面が更新されない',
+        'push で変更した後に triggerRef(todos) を呼ばないと、ref の中身の変更は検知されない',
+        '配列は ref に入れられないため、reactive で持つ必要がある',
+      ],
+      answerIndex: 0,
+      explanation:
+        'ref にオブジェクトや配列を入れると、中身は reactive と同じように深くリアクティブになります。そのため todos.value.push(text) のような直接の変更でも Vue が検知して画面を更新します。React では同じ参照を渡すと変更なしと判断され得るので新しい配列を作りますが、Vue では必須ではありません（新しい配列を代入する書き方も動きます）。triggerRef は、中身を追跡しない shallowRef を手動で更新通知するための関数で、通常の ref には不要です。配列は ref にも reactive にも入れられます。',
+    },
+    {
+      id: 'frontend-vue-01-q6',
+      type: 'mcq',
+      prompt:
+        '契約の一覧 contracts（ref）と検索語 keyword（ref）から、絞り込んだ一覧を表示したいとします。Vue の考え方に沿った実装はどれですか？',
+      choices: [
+        'filtered を ref にし、watch で contracts と keyword を監視して filtered.value を書き換える',
+        'setup 内で const filtered = contracts.value.filter(...) と一度だけ計算する',
+        'filtered を ref にし、computed の getter の中で filtered.value に絞り込み結果を代入する',
+        'const filtered = computed(() => contracts.value.filter((c) => c.title.includes(keyword.value))) と書く',
+      ],
+      answerIndex: 3,
+      explanation:
+        '既存の状態から計算できる値（派生値）は computed にするのが基本です。computed は参照した ref を依存として自動で追跡し、依存が変わったときだけ再計算して結果をキャッシュします。watch で別の ref に書き写す方法は、既定では作成直後に実行されないので最初は空のままになり、ref の配列を監視しても push のような中身の変更には反応しません（immediate や deep が要ります）。それらを付けても状態が二重になり、同期の漏れや余計な更新の原因になります。これは React で派生値を useEffect と state で作るのと同じ誤りです。setup は1回しか実行されないため、普通の変数で計算すると初回の結果のまま更新されません。computed の getter は計算だけにする場所で、別の ref への代入のような副作用を書くと、いつ実行されるかに依存した壊れやすいコードになります。',
+    },
+    {
+      id: 'frontend-vue-01-q7',
+      type: 'mcq',
+      prompt:
+        '`const state = reactive({ count: 0 })` の count が変わったときにログを送りたいとします。watch の使い方として正しいものはどれですか？',
+      choices: [
+        'watch(state.count, cb) と書けば、count が変わるたびに cb が呼ばれる',
+        'watch(() => state.count, cb) とゲッター関数を渡す。cb は既定では値が変わったときに呼ばれ、作成直後にも実行したいときは immediate オプションを付ける',
+        'watch(() => state.count, cb) と書くと、cb は作成直後に必ず1回実行される',
+        'watch は ref しか監視できないので、count を ref に作り直す必要がある',
+      ],
+      answerIndex: 1,
+      explanation:
+        'watch のソースには ref、reactive オブジェクト、ゲッター関数、それらの配列を渡せます。state.count を直接渡すと、その時点の数値（0）を渡すだけになり、監視できません。プロパティを監視するときは () => state.count のようなゲッター関数を渡します。watch は既定で遅延実行され、cb は値が変わったときに呼ばれます。作成直後にも実行したいときは { immediate: true } を指定します。作成直後に必ず実行されるのは watchEffect の性質で、watch の既定ではありません。reactive オブジェクトやゲッターも監視できるので、ref に作り直す必要はありません。',
     },
     {
       id: 'security-csrf-01-q1',
