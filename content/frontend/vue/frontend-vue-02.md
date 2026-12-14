@@ -32,7 +32,7 @@ questions:
       - 名前付きスロット `<slot name="status" />` を置くだけでよい。親のテンプレートからは子の v-for の変数 contract をそのまま参照できる
       - Vue ではテンプレートを差し替える仕組みがないので、描画関数を props で渡す（React の render props と同じ書き方をする）
       - 各行で provide('contract', contract) し、親のテンプレートで inject して表示を作る
-      - 子で `<slot name="status" :contract="contract" />` とスロットに値を渡し、親で `<template #status="{ contract }">` と受け取って表示を書く（スコープ付きスロット）
+      - '子で `<slot name="status" :contract="contract" />` とスロットに値を渡し、親で `<template #status="{ contract }">` と受け取って表示を書く（スコープ付きスロット）'
     answerIndex: 3
     explanation: 子が持つデータを使って親に表示を決めてもらうには、スコープ付きスロットを使います。子はスロットに props のように値を渡し、親は `#status="{ contract }"` のようにその値を受け取ります。親のテンプレートは親のスコープでコンパイルされるので、子の v-for の変数を直接参照することはできません。Vue ではスロットが React の children や render props の役割を担うので、描画関数を props で渡す必要はありません。provide / inject は祖先から子孫へ値を届ける仕組みで、親（使う側）が子の中の値を受け取る用途には使えません。
   - id: frontend-vue-02-q4

@@ -437,7 +437,7 @@ export const bundledContent = {
             '名前付きスロット `<slot name="status" />` を置くだけでよい。親のテンプレートからは子の v-for の変数 contract をそのまま参照できる',
             'Vue ではテンプレートを差し替える仕組みがないので、描画関数を props で渡す（React の render props と同じ書き方をする）',
             "各行で provide('contract', contract) し、親のテンプレートで inject して表示を作る",
-            '子で `<slot name="status" :contract="contract" />` とスロットに値を渡し、親で `<template',
+            '子で `<slot name="status" :contract="contract" />` とスロットに値を渡し、親で `<template #status="{ contract }">` と受け取って表示を書く（スコープ付きスロット）',
           ],
           answerIndex: 3,
           explanation:
@@ -1139,7 +1139,7 @@ export const bundledContent = {
         '名前付きスロット `<slot name="status" />` を置くだけでよい。親のテンプレートからは子の v-for の変数 contract をそのまま参照できる',
         'Vue ではテンプレートを差し替える仕組みがないので、描画関数を props で渡す（React の render props と同じ書き方をする）',
         "各行で provide('contract', contract) し、親のテンプレートで inject して表示を作る",
-        '子で `<slot name="status" :contract="contract" />` とスロットに値を渡し、親で `<template',
+        '子で `<slot name="status" :contract="contract" />` とスロットに値を渡し、親で `<template #status="{ contract }">` と受け取って表示を書く（スコープ付きスロット）',
       ],
       answerIndex: 3,
       explanation:
