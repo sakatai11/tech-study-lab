@@ -226,4 +226,5 @@ async function main() {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main()
+const invokedPath = process.argv[1]
+if (invokedPath && fileURLToPath(import.meta.url) === realpathSync(invokedPath)) await main()
