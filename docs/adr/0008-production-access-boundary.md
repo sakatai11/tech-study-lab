@@ -20,7 +20,7 @@
 ## 境界
 
 - route・service・DAL は Access の JWT を参照しない。ユーザーの決定は ADR-0003 の `userContext` が担う。
-- Cloudflare Access の application・policy・hostname の設定値と、Access の edge で CORS preflight が通ることの実機確認は運用の手順が扱う。設定値は環境ごとの変数として与え、リポジトリに保存しない。
+- Cloudflare Access の application・policy・hostname の設定値と、Access の edge で CORS preflight が通ることの実機確認は運用の手順が扱う（Issue #35）。設定値は環境ごとの変数として与え、リポジトリに保存しない。
 - 将来アプリ内に認証を導入する場合は、この ADR と ADR-0003 を置き換える。
 
 ## 検証
