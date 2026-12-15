@@ -23,7 +23,7 @@
 
 ### レビュー規約
 
-レビュー範囲・観点・重要度・読む文書・レビュープロファイル・独立レビューと別モデルCLIレビューの実施条件・Jevの実行条件は [`.ai/review-guidelines.md`](./.ai/review-guidelines.md) を単一ソースとし、本書には再掲しない。
+レビュー範囲・観点・重要度・読む文書・レビュープロファイル・独立レビューと別モデルCLIレビューの実施条件は [`.ai/review-guidelines.md`](./.ai/review-guidelines.md) を単一ソースとし、本書には再掲しない。
 
 ### ブランチ戦略（Git Flow 型）
 

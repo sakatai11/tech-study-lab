@@ -22,14 +22,6 @@ _ai_load_review_secret() {
       _ai_secrets_keychain_service=AI_CLAUDE_REVIEW_1PASSWORD_SERVICE_ACCOUNT_TOKEN
       _ai_secrets_label='Claude Code OAuth token'
       ;;
-    jev)
-      _ai_secrets_destination=TYPESAFE_API_KEY
-      _ai_secrets_ref=${AI_JEV_API_KEY_REF:-}
-      _ai_secrets_ref_env=AI_JEV_API_KEY_REF
-      _ai_secrets_git_key=ai.jevApiKeyRef
-      _ai_secrets_keychain_service=AI_JEV_1PASSWORD_SERVICE_ACCOUNT_TOKEN
-      _ai_secrets_label='Jev API key'
-      ;;
     *)
       printf '%s\n' 'error: unsupported review secret target' >&2
       if [ "$_ai_secrets_restore_xtrace" -eq 1 ]; then set -x; fi
