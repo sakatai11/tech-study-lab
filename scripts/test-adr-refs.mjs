@@ -4,7 +4,7 @@
 // 検査するのは構造と参照の解決可能性だけであり、ADR の内容の妥当性はレビューで確認する。
 //
 // 検査項目:
-//   1. docs/adr/ の Markdown（README.md・template.md を除く）がすべて NNNN-<slug>.md の名前を持つこと。
+//   1. docs/adr/ の Markdown（adrSupportFiles に挙げた補助文書を除く）がすべて NNNN-<slug>.md の名前を持つこと。
 //      各 ADR の見出し番号・状態・必須節、連番に欠番がないこと
 //   2. 「検証」節に相対リンクが1つ以上あり、リンク先がファイルとして実在すること。
 //      テストファイルは `describe` / `it` / `test` の名前に `[ADR-NNNN]` タグを持ち、それ以外は `ADR-NNNN` を含むこと
@@ -18,7 +18,11 @@ import { basename, dirname, join, normalize } from 'node:path'
 
 const adrDir = 'docs/adr'
 const adrFilePattern = /^docs\/adr\/([0-9]{4})-[a-z0-9-]+\.md$/
-const adrSupportFiles = new Set([`${adrDir}/README.md`, `${adrDir}/template.md`])
+const adrSupportFiles = new Set([
+  `${adrDir}/README.md`,
+  `${adrDir}/template.md`,
+  `${adrDir}/authoring-guideline.md`,
+])
 const requiredSections = ['背景', '決定', '境界', '検証']
 const testFilePattern = /\.test\.[cm]?[jt]sx?$/
 const statusPattern =
