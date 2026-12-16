@@ -129,26 +129,21 @@ pnpm test:hooks           # hook fixture、共通ログ、同期、両ランタ�
 
 ### 7.1 外部レビュー用Claude CLIの認証設定
 
-外部レビュー用の Claude CLI は、1Password の専用保管庫に保存した Claude サブスクリプションの OAuth トークンを使う。実行時の Touch ID 承認を不要にするため、1Password のサービスアカウントで取得する。以下は初回設定と保守の手順であり、AI が実行時に従う規則は [実行互換ルール](../.ai/runtime-compatibility.md#claude-cli-の認証情報) にある。
+外部レビュー用の Claude CLI は、macOS Keychain から Claude サブスクリプションの OAuth トークンを取得する。以下は利用者向けの設定手順であり、AI が実行時に従う規則は [実行互換ルール](../.ai/runtime-compatibility.md#claude-cli-の認証情報) にある。
 
-1. 1Password CLI（`op`）をインストールする。保管庫やサービスアカウントの初回作成にアプリ連携を使う場合は、1Password アプリの「設定 → 開発者」で CLI 連携を有効にする。
-2. 外部レビュー専用の保管庫を作り、Claude の OAuth トークンだけを保存する。組み込みの Personal / Private 保管庫はサービスアカウントに許可できない。新規発行が必要なら、自身のターミナルで `claude setup-token` を実行する。API キーに置き換えず、トークンをチャットや共有ファイルへ貼らない。
-3. 専用保管庫に対する `read_items` 権限だけを持つサービスアカウントを作る。書き込み・共有・保管庫作成の権限は付けない。有効期間は `--expires-in 89d` とし、期限前に新しいサービスアカウントへ更新する。CLI で期限を指定する場合は90日未満にする必要がある。
-4. サービスアカウント用トークンを macOS Keychain に、サービス名 `AI_CLAUDE_REVIEW_1PASSWORD_SERVICE_ACCOUNT_TOKEN`、アカウント名 `tech-study-lab` で保存する。`/usr/bin/security` の読み取りを許可し、すべてのアプリを許可する設定は使わない。トークンをコマンド引数・ログ・平文ファイルへ出さずに登録する。
-5. Claude のトークンを保存したフィールドのシークレット参照（`op://保管庫/項目/フィールド`）をコピーし、リポジトリのルートで次の設定を行う。
+1. Keychain のログインキーチェーンに、サービス名 `AI_CLAUDE_CODE_OAUTH_TOKEN`、アカウント名 `claude` のパスワード項目を用意する。新規発行や更新が必要な場合は、利用者自身のターミナルで `claude setup-token` を実行し、発行されたトークンを項目に登録する。
+2. その項目の読み取りを `/usr/bin/security` に許可する。「すべてのアプリケーションに許可」は選ばず、トークンをコマンド引数・ログ・平文ファイルへ残さない。
+3. リポジトリのルートで認証状態を確認する。
 
 ```sh
-git config --local ai.claudeOAuthTokenRef 'op://保管庫/項目/フィールド'
 .ai/scripts/run-claude-review.sh auth status
 ```
 
-Git 設定に保存するのは参照先だけで、トークン本体は保存しない。環境変数 `AI_CLAUDE_CODE_OAUTH_TOKEN_REF` を指定した場合は、Git 設定より優先される。個人の参照先は共有コードに埋め込まない。
-
-wrapper は `.ai/scripts/load-secrets.sh` を読み込み、Keychain から取得したサービスアカウント用トークンを `op read` のプロセスにだけ渡す。Claude CLI へ渡すのは取得した `CLAUDE_CODE_OAUTH_TOKEN` であり、サービスアカウント用トークンは引き継がない。アプリ連携や継承した別のサービスアカウント・Connect の資格情報には切り替えない。
+wrapper は `.ai/scripts/load-secrets.sh` を読み込み、取得したトークンを環境変数 `CLAUDE_CODE_OAUTH_TOKEN` として Claude CLI の実行に渡す。
 
 Claude 用 wrapper は、継承した API キー・認証用 Bearer トークン・別プロバイダー指定を除き、Node.js を使って CLI の認証方式を起動前に確認する。呼び出し時の `--settings`・`--setting-sources` と実行モードも確認に反映する。設定ファイルなどから別の認証が選ばれる場合や、認証方式を確認できない場合はレビューを開始しない。CLI の権限・hook 設定は保持する。この確認は認証方式の選択を検証するもので、トークンの有効性や通信成功の検証ではない。
 
-実行にはログイン用 Keychain がロック解除されている必要がある。Keychain へのアクセスやサービスアカウント認証が失敗した場合は停止し、Touch ID の対話認証へ戻らない。トークンの失効時は更新が必要になる。設定後に `pnpm test:secrets` でローダーのテストを実行できる。
+実行にはログイン用 Keychain のロック解除と、対象項目の読み取り権限が必要になる。ローダーがトークンを取得できない場合は Claude CLI の起動前に停止する。トークンが失効した場合は更新が必要になる。`pnpm test:secrets` でローダーと wrapper をテストできる。
 
 ## 8. 恒久ルールと権限
 

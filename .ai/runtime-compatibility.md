@@ -39,8 +39,8 @@
 ## Claude CLI の認証情報
 
 - **実行入口**: 認証確認は `.ai/scripts/run-claude-review.sh auth status`、レビューも同じ wrapper を使う。`claude` の直接起動や、別の資格情報による代替は行わない。
-- **認証情報の取得**: 1Password からの取得と参照先の選択は `.ai/scripts/load-secrets.sh` に任せ、呼び出し側で再実装しない。
-- **取得できない場合**: ローダーのエラーではレビューを起動せず、参照先・CLI・Keychain・サービスアカウントのどこで失敗したかを報告する。ローダーの失敗だけでトークンの失効や未登録と断定しない。アプリ連携や別の資格情報へ切り替えず、設定の不足は [利用者向けの設定手順](../docs/ai-coding-agents.md#71-外部レビュー用claude-cliの認証設定) を参照し、不足する情報や操作だけを利用者に依頼する。
+- **認証情報の取得**: `.ai/scripts/load-secrets.sh` が macOS Keychain の `AI_CLAUDE_CODE_OAUTH_TOKEN`（アカウント `claude`）を読み、環境変数 `CLAUDE_CODE_OAUTH_TOKEN` として Claude CLI に渡す。
+- **取得できない場合**: ローダーのエラーではレビューを起動せず、`security` コマンドが使えないのか、Keychain 項目を読み取れないのか、項目が空なのかを報告する。読み取り失敗だけでトークンの失効や未登録と断定しない。設定は [利用者向けの手順](../docs/ai-coding-agents.md#71-外部レビュー用claude-cliの認証設定) を参照する。
 - トークンを、コマンド引数・標準入力・ログ・ブリーフ・リポジトリ内のファイルへコピーしない。
 
 ## サブエージェントの起動
