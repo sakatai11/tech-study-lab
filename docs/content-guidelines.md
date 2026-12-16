@@ -26,6 +26,7 @@
 - `topic`: トピックキー（例 `xss`）
 - `lessonId`: レッスン ID（形式は「ID 命名規則」）
 - `title`: レッスンのタイトル
+- `publishedAt`: 初回公開日（必須）。新規作成時に作成日を `publishedAt: "2026-12-14"` のように引用符付きの `"YYYY-MM-DD"` 形式で書き、改訂時は変更しない。引用符を省くと YAML が日付を `Date` として読み込む。Git のコミット日時は改訂や履歴の書き換えで変わり、ビルド環境に全履歴があるとも限らないため、公開日の判定には使わない。
 - `estimatedMinutes`: 0 より大きい整数。教材を1回閲覧したときの学習時間を、分で近似するための値
 - `questions[]`: `{ id, type: 'mcq', prompt, choices[], answerIndex, explanation }`（1件以上）
 

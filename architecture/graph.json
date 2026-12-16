@@ -166,8 +166,8 @@
       "lines": 42
     },
     "apps/web/src/features/dashboard/server/load-dashboard.ts": {
-      "sha256": "3b683dc8472c48e4c83b289b2aca0e4421b5eb9be1dbc59c8906173e9c912e47",
-      "lines": 75
+      "sha256": "e80dadef9257771457a1498b3466f13461f534ceb81de3212f9de25e980846b9",
+      "lines": 67
     },
     "apps/web/src/features/domains/api/domains-api.ts": {
       "sha256": "f07ef05b1095e41849655a03f148d79b2008d77b95ccde17c86b0284953172da",
@@ -250,8 +250,8 @@
       "lines": 346
     },
     "packages/shared/src/schema/content.ts": {
-      "sha256": "d830126795eceb851e1b7274f54368d6d75c82548e2569caaf65aef977b131f7",
-      "lines": 89
+      "sha256": "e00b0fd64fa7e394bba08f7e221b17aaa84f1dc48d5249c4a7e016b6afb5fcb3",
+      "lines": 92
     },
     "packages/shared/src/srs/sm2.ts": {
       "sha256": "5db38483dbe4545dd8693c5c9ec2a10a7e3d271bc09c3327b5908f0354263c96",
@@ -2290,7 +2290,7 @@
       "kind": "type",
       "source": {
         "file": "packages/shared/src/schema/content.ts",
-        "line": 63
+        "line": 66
       },
       "layer": "shared-schema"
     },
@@ -2389,7 +2389,7 @@
       "kind": "contract-schema",
       "source": {
         "file": "packages/shared/src/schema/content.ts",
-        "line": 74
+        "line": 77
       },
       "layer": "shared-schema"
     },
@@ -2398,7 +2398,7 @@
       "kind": "contract-schema",
       "source": {
         "file": "packages/shared/src/schema/content.ts",
-        "line": 66
+        "line": 69
       },
       "layer": "shared-schema"
     },
@@ -4360,15 +4360,6 @@
     },
     {
       "from": "apps/web/src/features/dashboard/server/load-dashboard.ts",
-      "relation": "imports-symbol",
-      "to": "symbol:packages/shared/src/schema/content.ts#domainKeySchema",
-      "source": {
-        "file": "apps/web/src/features/dashboard/server/load-dashboard.ts",
-        "line": 3
-      }
-    },
-    {
-      "from": "apps/web/src/features/dashboard/server/load-dashboard.ts",
       "relation": "imports",
       "to": "packages/shared/src/index.ts",
       "source": {
@@ -5473,7 +5464,7 @@
       "to": "symbol:packages/shared/src/schema/content.ts#lessonFrontmatterSchema",
       "source": {
         "file": "packages/shared/src/schema/content.ts",
-        "line": 63
+        "line": 66
       }
     },
     {

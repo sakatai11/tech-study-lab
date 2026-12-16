@@ -46,14 +46,14 @@ export function DashboardPageContent() {
               <MaterialSymbol className="size-7" name="menu_book" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="m-0 font-mono text-xs font-bold text-green">LESSON</p>
+              <p className="m-0 font-mono text-xs font-bold text-green">NEW</p>
               <h2 className="mb-0 mt-1 text-balance text-xl font-black text-ink">
-                {continueTitle ?? '次のレッスン'}
+                {continueTitle ?? '新着レッスン'}
               </h2>
               <p className="mb-0 mt-1 text-pretty text-sm text-mute">
                 {continueTitle
                   ? `${continueEstimatedMinutes ?? 0}分 · ${continueQuestionCount ?? 0}問`
-                  : '最初のレッスンから学習を始められます。'}
+                  : '新しく公開された教材を読めます。'}
               </p>
             </div>
             <Link

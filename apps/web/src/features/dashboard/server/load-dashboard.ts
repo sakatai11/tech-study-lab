@@ -1,62 +1,54 @@
 import 'server-only'
 
-import { DOMAIN_LABELS, domainKeySchema } from '@tsl/shared'
+import { DOMAIN_LABELS } from '@tsl/shared'
 
 import { getLessonContent, getLessonRouteParams, getOrderedTopicRoutes } from '@/lib/content'
 
 import type { DashboardStaticViewModel } from '../view-model'
 
-/**
- * 表示順（domain の order → topic の order → lessonId）で先頭のレッスンを返す。
- * bundle の並びは content/ のパス順なので、そのまま先頭を取ると表示順と食い違う。
- */
-function findFirstLesson() {
+/** 初回公開日の降順で選び、同日は教材の表示順で決める。 */
+function findNewestLesson() {
   const topicOrders = new Map(
     getOrderedTopicRoutes().map((route) => [`${route.domain}/${route.topic}`, route.order]),
   )
 
   return getLessonRouteParams()
-    .flatMap((lesson) => {
-      const domain = domainKeySchema.safeParse(lesson.domain)
-      return domain.success
-        ? [
-            {
-              lesson,
-              domainOrder: DOMAIN_LABELS[domain.data].order,
-              topicOrder:
-                topicOrders.get(`${lesson.domain}/${lesson.topic}`) ?? Number.POSITIVE_INFINITY,
-            },
-          ]
-        : []
+    .flatMap(({ lesson }) => {
+      const content = getLessonContent(lesson)
+      if (!content) return []
+      return [
+        {
+          content,
+          domainOrder: DOMAIN_LABELS[content.domain].order,
+          topicOrder:
+            topicOrders.get(`${content.domain}/${content.topic}`) ?? Number.POSITIVE_INFINITY,
+        },
+      ]
     })
     .sort(
       (a, b) =>
+        b.content.publishedAt.localeCompare(a.content.publishedAt) ||
         a.domainOrder - b.domainOrder ||
         a.topicOrder - b.topicOrder ||
-        a.lesson.topic.localeCompare(b.lesson.topic, 'en') ||
-        a.lesson.lesson.localeCompare(b.lesson.lesson, 'en'),
-    )[0]?.lesson
+        a.content.topic.localeCompare(b.content.topic, 'en') ||
+        a.content.lessonId.localeCompare(b.content.lessonId, 'en'),
+    )[0]?.content
 }
 
-/** 静的シェルの「続きから」導線を、表示順で先頭のレッスンへ解決する。 */
 export function loadDashboardStatic(): DashboardStaticViewModel {
-  const firstLesson = findFirstLesson()
-  const firstLessonContent = firstLesson ? getLessonContent(firstLesson.lesson) : undefined
-  const learnHref = firstLesson
-    ? `/learn/${firstLesson.domain}/${firstLesson.topic}/${firstLesson.lesson}`
-    : undefined
+  const lesson = findNewestLesson()
+  if (!lesson) {
+    return { continueHref: '/home', learnHref: undefined, quizHref: undefined }
+  }
 
+  const learnHref = `/learn/${lesson.domain}/${lesson.topic}/${lesson.lessonId}`
   return {
-    continueHref: learnHref ?? '/home',
+    continueHref: learnHref,
     learnHref,
-    quizHref: firstLesson ? `/quiz/${firstLesson.lesson}` : undefined,
-    ...(firstLessonContent
-      ? {
-          continueTitle: firstLessonContent.title,
-          continueEstimatedMinutes: firstLessonContent.estimatedMinutes,
-          continueQuestionCount: firstLessonContent.questions.length,
-        }
-      : {}),
+    quizHref: `/quiz/${lesson.lessonId}`,
+    continueTitle: lesson.title,
+    continueEstimatedMinutes: lesson.estimatedMinutes,
+    continueQuestionCount: lesson.questions.length,
   }
 }
 

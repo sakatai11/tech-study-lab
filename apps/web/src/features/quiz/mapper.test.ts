@@ -10,6 +10,7 @@ const lesson: BundledLesson = {
   lessonId: 'security-xss-01',
   title: '安全な表示',
   estimatedMinutes: 18,
+  publishedAt: '2026-07-13',
   relativePath: 'security/xss/security-xss-01.md',
   body: '# 本文',
   questions: [

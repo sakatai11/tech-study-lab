@@ -54,6 +54,7 @@ export const bundledContent = {
       lessonId: 'backend-auth-01',
       title: '認証と認可の基本とセッション管理',
       estimatedMinutes: 18,
+      publishedAt: '2026-10-17',
       questions: [
         {
           id: 'backend-auth-01-q1',
@@ -167,6 +168,7 @@ export const bundledContent = {
       lessonId: 'frontend-react-01',
       title: 'state と再レンダリングの基本',
       estimatedMinutes: 18,
+      publishedAt: '2026-10-17',
       questions: [
         {
           id: 'frontend-react-01-q1',
@@ -281,6 +283,7 @@ export const bundledContent = {
       lessonId: 'frontend-vue-01',
       title: 'Vue 3 のリアクティビティ（ref・reactive・computed・watch）',
       estimatedMinutes: 20,
+      publishedAt: '2026-12-08',
       questions: [
         {
           id: 'frontend-vue-01-q1',
@@ -397,6 +400,7 @@ export const bundledContent = {
       title:
         'Vue 3 のコンポーネント設計（props・emits・v-model・slots・provide/inject）と composables',
       estimatedMinutes: 25,
+      publishedAt: '2026-12-14',
       questions: [
         {
           id: 'frontend-vue-02-q1',
@@ -513,6 +517,7 @@ export const bundledContent = {
       lessonId: 'security-csrf-01',
       title: 'CSRFの仕組みと対策の基本',
       estimatedMinutes: 18,
+      publishedAt: '2026-10-17',
       questions: [
         {
           id: 'security-csrf-01-q1',
@@ -626,6 +631,7 @@ export const bundledContent = {
       lessonId: 'security-sql-injection-01',
       title: 'SQLインジェクションを防ぐ安全なクエリ構築',
       estimatedMinutes: 18,
+      publishedAt: '2026-10-17',
       questions: [
         {
           id: 'security-sql-injection-01-q1',
@@ -741,6 +747,7 @@ export const bundledContent = {
       lessonId: 'security-xss-01',
       title: 'XSSを防ぐ安全な画面表示',
       estimatedMinutes: 18,
+      publishedAt: '2026-07-13',
       questions: [
         {
           id: 'security-xss-01-q1',

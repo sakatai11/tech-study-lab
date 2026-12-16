@@ -15,7 +15,7 @@ tools: Read, Write, Edit, Grep, Glob, Bash
 - ID 命名: lessonId = `<domain>-<topic>-<連番2桁>`（例 `security-xss-01`）、questionId = `<lessonId>-q<連番>`（例 `security-xss-01-q1`）。小文字英数とハイフンのみ。
 - **既存 ID は不変**。誤字修正・解説改善は同一 ID のまま。問題の意味が変わる改訂は新 questionId で追加し、旧問題を content から削除する。
 - トピック新設時は `content/<domain>/<topic>/index.md`（frontmatter: `{ topic, title, order }`、本文: 概要文）も作成する。
-- frontmatter は `lessonFrontmatterSchema`（`{ domain, topic, lessonId, title, questions[] }`）に準拠。question は `{ id, type: 'mcq', prompt, choices[](2-6件・通常4件), answerIndex(0始まり・choices範囲内), explanation(必須) }`。
+- frontmatter は `lessonFrontmatterSchema`（`{ domain, topic, lessonId, title, estimatedMinutes, publishedAt, questions[] }`）に準拠。新規レッスンでは `publishedAt` に作成日を引用符付きの `"YYYY-MM-DD"` で記入し、改訂では変更しない。question は `{ id, type: 'mcq', prompt, choices[](2-6件・通常4件), answerIndex(0始まり・choices範囲内), explanation(必須) }`。
 - 本文は素の Markdown（MDX・JSX 禁止。レンダラは react-markdown 系）。
 
 ## 執筆品質基準
