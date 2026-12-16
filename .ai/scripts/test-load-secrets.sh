@@ -10,6 +10,7 @@ empty_bin="$test_dir/empty-bin"
 output_file="$test_dir/output"
 fake_secret='sentinel-secret-value-for-tests'
 export MOCK_CLAUDE_TOKEN="$fake_secret"
+export MOCK_CLAUDE_CALLED="$test_dir/claude-called"
 
 trap 'rm -rf "$test_dir"' EXIT
 mkdir -p "$mock_bin" "$empty_bin"
@@ -72,6 +73,7 @@ MOCK_PREFLIGHT
 
 printf '%s\n' \
   '#!/bin/sh' \
+  ': > "$MOCK_CLAUDE_CALLED"' \
   '. "$MOCK_CLAUDE_PREFLIGHT"' \
   'mock_auth_status "$@"' \
   'if [ "${1:-}" = --settings ]; then shift 2; fi' \
@@ -176,6 +178,7 @@ fi
 grep -F 'error: Claude review requires' "$output_file" >/dev/null
 
 # キーチェーンにアクセスできないか項目が空の場合は、継承したトークンを使わず停止する。
+rm -f "$MOCK_CLAUDE_CALLED"
 for security_mode in missing empty; do
   if ! MOCK_SECURITY_MODE="$security_mode" CLAUDE_CODE_OAUTH_TOKEN=stale-token \
     PATH="$mock_bin:/usr/bin:/bin" /bin/sh -c '
@@ -195,8 +198,8 @@ for security_mode in missing empty; do
     empty) expected_error='error: Claude Code OAuth token in Keychain is empty' ;;
   esac
   grep -F "$expected_error" "$output_file" >/dev/null
-  if grep -F "$fake_secret" "$output_file" >/dev/null ||
-    grep -F 'mock Claude invocation passed' "$output_file" >/dev/null; then
+  if [ -e "$MOCK_CLAUDE_CALLED" ] ||
+    grep -F "$fake_secret" "$output_file" >/dev/null; then
     printf '%s\n' 'Keychain failure leaked a token or invoked Claude' >&2
     exit 1
   fi
