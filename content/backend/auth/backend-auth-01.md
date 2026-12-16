@@ -4,6 +4,7 @@ topic: auth
 lessonId: backend-auth-01
 title: 認証と認可の基本とセッション管理
 estimatedMinutes: 18
+publishedAt: "2026-10-17"
 questions:
   - id: backend-auth-01-q1
     type: mcq

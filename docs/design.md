@@ -193,7 +193,7 @@ content / API から feature component へ至るまでのデータの流れを�
 **素 Markdown + frontmatter** を **ビルド時にバンドル**する。
 
 - **Workers 制約**：Cloudflare Workers では `node:fs` のランタイム読みが使えない。教材・問題は**ランタイム fs 読みではなくビルド時インライン化**する。
-- frontmatter に `estimatedMinutes`（0より大きい整数）と問題（`questions[]`。スキーマは[コンテンツ規約](./content-guidelines.md)と同一の `{ id, type:'mcq', prompt, choices[], answerIndex, explanation }`）を置き、本文は Markdown 本体とする。
+- frontmatter に `publishedAt`（初回公開日、引用符付きの `"YYYY-MM-DD"`）、`estimatedMinutes`（0より大きい整数）と問題（`questions[]`。スキーマは[コンテンツ規約](./content-guidelines.md)と同一の `{ id, type:'mcq', prompt, choices[], answerIndex, explanation }`）を置き、本文は Markdown 本体とする。
 - ビルド時に `gray-matter` でパースし、`packages/shared` の Zod（`schema/content`）で検証してから**型付きデータとしてインライン化**する。
 - 本文描画は `react-markdown` 等のレンダラを用いる（RSC で完結）。MDX は採用しない（ビルド設定と frontmatter 抽出が複雑化するため）。HTML を `dangerouslySetInnerHTML` で直接挿入しない。教材本文を含む表示は React の要素として描画し、XSS の経路を作らない（Biome の `noDangerouslySetInnerHtml` が `pnpm lint` で検出する）。
 - content 参照は `apps/web/src/lib/content.ts` に集約する。`getLessonContent(lessonId)`・`getLessonsByTopic(domain, topic)`・`getBundledQuestions()`・`getQuestionById(questionId)` を共通関数として用意し、初回表示の実行経路では `features/*/server` の Server loader だけが呼び出す。page は loader、mapper は引数で渡された Content data だけを参照し、`lib/content` を直接 import しない。ビルド・同期スクリプトと `lib/content` 自身のテストはこの制約の対象外とする。

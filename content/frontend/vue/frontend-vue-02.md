@@ -4,6 +4,7 @@ topic: vue
 lessonId: frontend-vue-02
 title: Vue 3 のコンポーネント設計（props・emits・v-model・slots・provide/inject）と composables
 estimatedMinutes: 25
+publishedAt: "2026-12-14"
 questions:
   - id: frontend-vue-02-q1
     type: mcq

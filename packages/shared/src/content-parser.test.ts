@@ -31,6 +31,7 @@ function lessonFile({
       lessonId,
       title: 'XSS basics',
       estimatedMinutes: 18,
+      publishedAt: '2026-07-13',
       questions: questionIds.map((id) => ({
         id,
         type: 'mcq',
@@ -64,6 +65,7 @@ describe('createContentBundle', () => {
           lessonId: 'security-xss-01',
           title: 'XSS basics',
           estimatedMinutes: 18,
+          publishedAt: '2026-07-13',
           questions: [
             {
               id: 'security-xss-01-q1',

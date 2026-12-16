@@ -18,6 +18,7 @@ function entry(domain: DomainKey, topic: string, order: number, ids = ['02', '01
     lessonId: `${domain}-${topic}-${id}`,
     title: `${topic}レッスン${id}`,
     estimatedMinutes: 10,
+    publishedAt: '2026-07-13',
     relativePath: `${domain}/${topic}/${id}.md`,
     body: '本文',
     questions: [

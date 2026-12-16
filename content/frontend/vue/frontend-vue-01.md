@@ -4,6 +4,7 @@ topic: vue
 lessonId: frontend-vue-01
 title: Vue 3 のリアクティビティ（ref・reactive・computed・watch）
 estimatedMinutes: 20
+publishedAt: "2026-12-08"
 questions:
   - id: frontend-vue-01-q1
     type: mcq

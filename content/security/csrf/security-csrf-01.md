@@ -4,6 +4,7 @@ topic: csrf
 lessonId: security-csrf-01
 title: CSRFの仕組みと対策の基本
 estimatedMinutes: 18
+publishedAt: "2026-10-17"
 questions:
   - id: security-csrf-01-q1
     type: mcq
