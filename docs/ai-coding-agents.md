@@ -129,7 +129,9 @@ pnpm test:hooks           # hook fixture、共通ログ、同期、両ランタ�
 
 ### 7.1 外部レビュー用Claude CLIの認証設定
 
-外部レビュー用の Claude CLI は、macOS Keychain から Claude サブスクリプションの OAuth トークンを取得する。以下は利用者向けの設定手順であり、AI が実行時に従う規則は [実行互換ルール](../.ai/runtime-compatibility.md#claude-cli-の認証情報) にある。
+SSH 先のプロセス環境で `CLAUDE_CODE_OAUTH_TOKEN` の値が空でなければ、通常の SSH セッションから wrapper を実行できる。wrapper は保存済みのトークンを読み取らず、認証に失敗しても別のトークンで再試行しない。トークンは環境変数としてのみ渡し、コマンド引数・標準入力・ログ・ファイルに残さない。
+
+`CLAUDE_CODE_OAUTH_TOKEN` が未設定または空の場合は、以下の手順で macOS Keychain を設定する。AI が実行時に従う規則は [実行互換ルール](../.ai/runtime-compatibility.md#claude-cli-の認証情報) にある。
 
 1. Keychain のログインキーチェーンに、サービス名 `AI_CLAUDE_CODE_OAUTH_TOKEN`、アカウント名 `claude` のパスワード項目を用意する。新規発行や更新が必要な場合は、利用者自身のターミナルで `claude setup-token` を実行し、発行されたトークンを項目に登録する。
 2. その項目の読み取りを `/usr/bin/security` に許可する。「すべてのアプリケーションに許可」は選ばず、トークンをコマンド引数・ログ・平文ファイルへ残さない。
@@ -143,7 +145,7 @@ wrapper は `.ai/scripts/load-secrets.sh` を読み込み、取得したトー�
 
 Claude 用 wrapper は、継承した API キー・認証用 Bearer トークン・別プロバイダー指定を除き、Node.js を使って CLI の認証方式を起動前に確認する。呼び出し時の `--settings`・`--setting-sources` と実行モードも確認に反映する。設定ファイルなどから別の認証が選ばれる場合や、認証方式を確認できない場合はレビューを開始しない。CLI の権限・hook 設定は保持する。この確認は認証方式の選択を検証するもので、トークンの有効性や通信成功の検証ではない。
 
-実行にはログイン用 Keychain のロック解除と、対象項目の読み取り権限が必要になる。ローダーがトークンを取得できない場合は Claude CLI の起動前に停止する。トークンが失効した場合は更新が必要になる。`pnpm test:secrets` でローダーと wrapper をテストできる。
+Keychain を使う場合はログイン用 Keychain のロック解除と、対象項目の読み取り権限が必要になる。ローダーがトークンを取得できない場合は Claude CLI の起動前に停止する。トークンが失効した場合は更新が必要になる。`pnpm test:secrets` でローダーと wrapper をテストできる。
 
 ## 8. 恒久ルールと権限
 
