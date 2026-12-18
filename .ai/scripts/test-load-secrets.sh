@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 
+unset CLAUDE_CODE_OAUTH_TOKEN
 repo_root=$(git rev-parse --show-toplevel)
 loader="$repo_root/.ai/scripts/load-secrets.sh"
 review_wrapper="$repo_root/.ai/scripts/run-claude-review.sh"
@@ -10,6 +11,7 @@ empty_bin="$test_dir/empty-bin"
 output_file="$test_dir/output"
 fake_secret='sentinel-secret-value-for-tests'
 export MOCK_CLAUDE_TOKEN="$fake_secret"
+export MOCK_SECURITY_CALLED="$test_dir/security-called"
 export MOCK_CLAUDE_CALLED="$test_dir/claude-called"
 
 trap 'rm -rf "$test_dir"' EXIT
@@ -17,6 +19,7 @@ mkdir -p "$mock_bin" "$empty_bin"
 
 cat > "$mock_bin/security" <<'MOCK_SECURITY'
 #!/bin/sh
+: > "$MOCK_SECURITY_CALLED"
 [ "$#" -eq 6 ] && [ "$1" = find-generic-password ] &&
   [ "$2" = -s ] && [ "$3" = AI_CLAUDE_CODE_OAUTH_TOKEN ] &&
   [ "$4" = -a ] && [ "$5" = claude ] && [ "$6" = -w ] || exit 64
@@ -85,6 +88,18 @@ printf '%s\n' \
   'printf "%s\n" "mock Claude invocation passed"' > "$mock_bin/claude"
 chmod +x "$mock_bin/claude"
 
+# SSH から継承した値を優先し、Keychain にはアクセスしない。
+if ! CLAUDE_CODE_OAUTH_TOKEN="$fake_secret" MOCK_SECURITY_MODE=missing \
+  PATH="$mock_bin:/usr/bin:/bin" /bin/sh -x "$review_wrapper" auth status > "$output_file" 2>&1; then
+  printf '%s\n' 'inherited OAuth token case failed' >&2
+  exit 1
+fi
+grep -F 'mock Claude invocation passed' "$output_file" >/dev/null
+if [ -e "$MOCK_SECURITY_CALLED" ] || grep -F "$fake_secret" "$output_file" >/dev/null; then
+  printf '%s\n' 'inherited OAuth token triggered Keychain access or leaked in output' >&2
+  exit 1
+fi
+
 if ! PATH="$mock_bin:/usr/bin:/bin" \
   /bin/sh -c '. "$1"; [ "$CLAUDE_CODE_OAUTH_TOKEN" = "$MOCK_CLAUDE_TOKEN" ]' \
   sh "$loader" > "$output_file" 2>&1; then
@@ -117,7 +132,7 @@ if grep -F "$fake_secret" "$output_file" >/dev/null; then
   exit 1
 fi
 
-if ! OP_SERVICE_ACCOUNT_TOKEN=unrelated-token \
+if ! CLAUDE_CODE_OAUTH_TOKEN= OP_SERVICE_ACCOUNT_TOKEN=unrelated-token \
   PATH="$mock_bin:/usr/bin:/bin" \
   "$review_wrapper" auth status > "$output_file" 2>&1; then
   printf '%s\n' "Claude review wrapper case failed" >&2
@@ -177,18 +192,18 @@ if PATH="$mock_bin:/usr/bin:/bin" \
 fi
 grep -F 'error: Claude review requires' "$output_file" >/dev/null
 
-# キーチェーンにアクセスできないか項目が空の場合は、継承したトークンを使わず停止する。
+# キーチェーンにアクセスできないか項目が空の場合は、フォールバックに失敗して停止する。
 rm -f "$MOCK_CLAUDE_CALLED"
 for security_mode in missing empty; do
-  if ! MOCK_SECURITY_MODE="$security_mode" CLAUDE_CODE_OAUTH_TOKEN=stale-token \
+  if ! MOCK_SECURITY_MODE="$security_mode" CLAUDE_CODE_OAUTH_TOKEN= \
     PATH="$mock_bin:/usr/bin:/bin" /bin/sh -c '
       if . "$1"; then exit 80; fi
       [ "${CLAUDE_CODE_OAUTH_TOKEN+x}" != x ]
     ' sh "$loader" > "$output_file" 2>&1; then
-    printf '%s\n' 'Keychain failure did not clear the inherited token' >&2
+    printf '%s\n' 'Keychain failure did not clear the empty variable' >&2
     exit 1
   fi
-  if MOCK_SECURITY_MODE="$security_mode" CLAUDE_CODE_OAUTH_TOKEN=stale-token \
+  if MOCK_SECURITY_MODE="$security_mode" CLAUDE_CODE_OAUTH_TOKEN= \
     PATH="$mock_bin:/usr/bin:/bin" "$review_wrapper" auth status > "$output_file" 2>&1; then
     printf '%s\n' 'Claude started without a Keychain token' >&2
     exit 1

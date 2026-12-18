@@ -15,9 +15,10 @@ _ai_load_claude_code_oauth_token() {
 
   _ai_secrets_service=AI_CLAUDE_CODE_OAUTH_TOKEN
   _ai_secrets_account=claude
-  unset CLAUDE_CODE_OAUTH_TOKEN
-
-  if ! command -v security >/dev/null 2>&1; then
+  if [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+    export CLAUDE_CODE_OAUTH_TOKEN
+    _ai_secrets_status=0
+  elif ! command -v security >/dev/null 2>&1; then
     printf '%s\n' "error: macOS security command is unavailable; Claude Code OAuth token was not loaded" >&2
     _ai_secrets_status=1
   elif ! _ai_secrets_token=$(security find-generic-password \
@@ -35,6 +36,9 @@ _ai_load_claude_code_oauth_token() {
     _ai_secrets_status=0
   fi
 
+  if [ "$_ai_secrets_status" -ne 0 ]; then
+    unset CLAUDE_CODE_OAUTH_TOKEN
+  fi
   unset _ai_secrets_token _ai_secrets_service _ai_secrets_account
 
   if [ "$_ai_secrets_restore_xtrace" -eq 1 ]; then
