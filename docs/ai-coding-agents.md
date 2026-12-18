@@ -129,7 +129,7 @@ pnpm test:hooks           # hook fixture、共通ログ、同期、両ランタ�
 
 ### 7.1 外部レビュー用Claude CLIの認証設定
 
-Grok Bot のシークレットが SSH 先のプロセス環境に `CLAUDE_CODE_OAUTH_TOKEN` として渡されていれば、通常の SSH セッションから wrapper を実行できる。値が空でなければ Keychain は読まず、tmux や GUI セッションも不要。トークンは環境変数としてのみ渡し、コマンド引数・標準入力・ログ・ファイルに残さない。認証に失敗しても Keychain で再試行しない。
+SSH 先のプロセス環境で `CLAUDE_CODE_OAUTH_TOKEN` の値が空でなければ、通常の SSH セッションから wrapper を実行できる。wrapper は保存済みのトークンを読み取らず、認証に失敗しても別のトークンで再試行しない。トークンは環境変数としてのみ渡し、コマンド引数・標準入力・ログ・ファイルに残さない。
 
 `CLAUDE_CODE_OAUTH_TOKEN` が未設定または空の場合は、以下の手順で macOS Keychain を設定する。AI が実行時に従う規則は [実行互換ルール](../.ai/runtime-compatibility.md#claude-cli-の認証情報) にある。
 
