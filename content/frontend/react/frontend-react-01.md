@@ -4,6 +4,7 @@ topic: react
 lessonId: frontend-react-01
 title: state と再レンダリングの基本
 estimatedMinutes: 18
+publishedAt: "2026-10-17"
 questions:
   - id: frontend-react-01-q1
     type: mcq

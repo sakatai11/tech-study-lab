@@ -34,6 +34,7 @@ describe('DashboardPageContent', () => {
 
     render(<DashboardPageContent />)
 
+    expect(screen.getByText('NEW')).toBeTruthy()
     expect(screen.getByRole('heading', { name: '今日の学習' })).toBeTruthy()
     // ユーザー固有の区画には、content 由来のレッスン名だけを渡す（ADR-0019）。
     expect(screen.getByText('user-sections:XSS lesson')).toBeTruthy()
@@ -46,7 +47,7 @@ describe('DashboardPageContent', () => {
     )
   })
 
-  it('does not show a next-lesson card when no bundled lesson is available', () => {
+  it('does not show a new-lesson card when no bundled lesson is available', () => {
     loadDashboardStatic.mockReturnValue({
       continueHref: '/home',
       learnHref: undefined,
@@ -55,7 +56,7 @@ describe('DashboardPageContent', () => {
 
     render(<DashboardPageContent />)
 
-    expect(screen.queryByText('LESSON')).toBeNull()
+    expect(screen.queryByText('NEW')).toBeNull()
     expect(screen.queryByRole('link', { name: '教材を読む' })).toBeNull()
   })
 })

@@ -27,7 +27,7 @@ export function affectedWorkers(path) {
       '.dependency-cruiser.resolve.cjs',
     ].includes(path) ||
     /^scripts\/(?:fixtures|verification)\//.test(path) ||
-    /^scripts\/(?:architecture|test-adr-refs|test-design-chapter-refs|sync-agent-config|design-references|check-design-references|review-design-references|markdown-headings|check-migration-immutability)\.mjs$/.test(
+    /^scripts\/(?:architecture|test-adr-refs|test-design-chapter-refs|sync-agent-config|markdown-headings|check-migration-immutability)\.mjs$/.test(
       path,
     ) ||
     path === 'scripts/test-hooks.sh'

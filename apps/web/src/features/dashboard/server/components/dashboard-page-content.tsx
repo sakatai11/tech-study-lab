@@ -41,23 +41,25 @@ export function DashboardPageContent() {
 
       {learnHref ? (
         <Card className="reveal border-green p-5 sm:p-6" style={revealStyle(2)}>
-          <div className="flex flex-wrap items-center gap-4">
-            <span className="grid size-12 place-items-center rounded-2xl bg-green-bg text-green">
-              <MaterialSymbol className="size-7" name="menu_book" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="m-0 font-mono text-xs font-bold text-green">LESSON</p>
-              <h2 className="mb-0 mt-1 text-balance text-xl font-black text-ink">
-                {continueTitle ?? '次のレッスン'}
-              </h2>
-              <p className="mb-0 mt-1 text-pretty text-sm text-mute">
-                {continueTitle
-                  ? `${continueEstimatedMinutes ?? 0}分 · ${continueQuestionCount ?? 0}問`
-                  : '最初のレッスンから学習を始められます。'}
-              </p>
+          <div className="flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-center">
+            <div className="flex items-center gap-4 lg:contents">
+              <span className="grid size-12 place-items-center rounded-2xl bg-green-bg text-green">
+                <MaterialSymbol className="size-7" name="menu_book" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="m-0 font-mono text-xs font-bold text-green">NEW</p>
+                <h2 className="mb-0 mt-1 text-balance text-xl font-black text-ink">
+                  {continueTitle ?? '新着レッスン'}
+                </h2>
+                <p className="mb-0 mt-1 text-pretty text-sm text-mute">
+                  {continueTitle
+                    ? `${continueEstimatedMinutes ?? 0}分 · ${continueQuestionCount ?? 0}問`
+                    : '新しく公開された教材を読めます。'}
+                </p>
+              </div>
             </div>
             <Link
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-green px-4 py-2.5 font-bold text-white shadow-[0_4px_0_var(--green-shade)] transition-transform hover:brightness-110 active:translate-y-1 active:shadow-none"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-green px-4 py-2.5 font-bold text-white shadow-[0_4px_0_var(--green-shade)] transition-transform hover:brightness-110 active:translate-y-1 active:shadow-none lg:w-auto"
               href={continueHref}
             >
               教材を読む

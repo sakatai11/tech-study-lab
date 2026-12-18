@@ -25,6 +25,7 @@ const validLessonFrontmatter = {
   lessonId: 'security-xss-01',
   title: 'XSS basics',
   estimatedMinutes: 18,
+  publishedAt: '2026-07-13',
   questions: [
     {
       id: 'security-xss-01-q1',
@@ -158,6 +159,37 @@ describe('DOMAIN_LABELS', () => {
 
     expect(orders).toEqual([1, 2, 3, 4])
     expect(new Set(orders).size).toBe(4)
+  })
+
+  it.each(['2024-02-29', '2099-12-31'])('accepts publishedAt %s', (publishedAt) => {
+    expect(
+      validatedLessonFrontmatterSchema.parse({ ...validLessonFrontmatter, publishedAt })
+        .publishedAt,
+    ).toBe(publishedAt)
+  })
+
+  it.each(['2026-2-01', '2026/02/01', '2026-02-30', '2026-13-01', '2025-02-29'])(
+    'rejects malformed or impossible publishedAt %s',
+    (publishedAt) => {
+      expect(
+        validatedLessonFrontmatterSchema.safeParse({ ...validLessonFrontmatter, publishedAt })
+          .success,
+      ).toBe(false)
+    },
+  )
+
+  it('requires publishedAt', () => {
+    const { publishedAt: _, ...missingDate } = validLessonFrontmatter
+    expect(validatedLessonFrontmatterSchema.safeParse(missingDate).success).toBe(false)
+  })
+
+  it('prompts authors to quote a YAML date parsed as a Date', () => {
+    expect(() =>
+      validatedLessonFrontmatterSchema.parse({
+        ...validLessonFrontmatter,
+        publishedAt: new Date('2026-07-13'),
+      }),
+    ).toThrow(/quote/)
   })
 
   it('requires a positive integer estimatedMinutes', () => {

@@ -4,6 +4,7 @@ topic: sql-injection
 lessonId: security-sql-injection-01
 title: SQLインジェクションを防ぐ安全なクエリ構築
 estimatedMinutes: 18
+publishedAt: "2026-10-17"
 questions:
   - id: security-sql-injection-01-q1
     type: mcq

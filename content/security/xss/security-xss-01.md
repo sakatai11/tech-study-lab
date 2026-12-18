@@ -4,6 +4,7 @@ topic: xss
 lessonId: security-xss-01
 title: XSSを防ぐ安全な画面表示
 estimatedMinutes: 18
+publishedAt: "2026-07-13"
 questions:
   - id: security-xss-01-q1
     type: mcq

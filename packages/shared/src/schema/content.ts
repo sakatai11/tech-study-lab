@@ -58,6 +58,9 @@ export const lessonFrontmatterSchema = z.object({
   lessonId: lessonIdSchema,
   title: z.string().min(1),
   estimatedMinutes: z.number().int().positive(),
+  publishedAt: z
+    .string({ invalid_type_error: 'Please quote publishedAt as "YYYY-MM-DD"' })
+    .date('publishedAt must be a valid calendar date in YYYY-MM-DD format'),
   questions: z.array(questionSchema).min(1),
 })
 export type LessonFrontmatter = z.infer<typeof lessonFrontmatterSchema>

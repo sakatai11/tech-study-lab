@@ -53,6 +53,7 @@ topic: ${topic}
 lessonId: ${lessonId}
 title: XSS
 estimatedMinutes: 18
+publishedAt: "2026-07-13"
 questions:
   - id: ${questionId}
     type: mcq

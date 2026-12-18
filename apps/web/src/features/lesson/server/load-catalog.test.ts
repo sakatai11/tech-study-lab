@@ -40,6 +40,7 @@ function lessonSource(topic: string, number: string): ParsedContentSourceFile {
       lessonId,
       title: `${topic}レッスン${number}`,
       estimatedMinutes: 10,
+      publishedAt: '2026-07-13',
       questions: [
         {
           id: `${lessonId}-q1`,

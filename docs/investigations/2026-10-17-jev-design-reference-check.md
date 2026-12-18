@@ -1,10 +1,12 @@
 # Jevによる設計参照チェックのPoC（Issue #255）
 
+> 注記: Jevによる設計参照チェックは Issue #354 で廃止した。実装・利用手順・評価用の資産はリポジトリから削除済みであり、本書は調査時点の記録として残す。
+
 初回評価は2026-10-17、正式な人手評価の記録は2026-10-18（いずれもJST）。推奨は**補助用途の試用を続け、評価を改善して再検証する**。固定24組でJev単独は人が確認したラベルと23/24組一致し、今回の確認時間はAPI処理込みで377.4490秒短かった。ただし同一人物・同一データへの先行露出と順序効果を分離できないため、本格採用とCIの必須ゲート化、自動承認は見送る。ローカルの実測記録は揃ったが、既存PRへの反映とCI確認はまだ実施していない。
 
 ## 対象と構成
 
-参照元は明示指定した `AGENTS.md`・`.ai/review-guidelines.md`・`.ai/rules/*.md`（PoC 当時。`.ai/rules/` は Issue #283 で廃止し、現在の参照元は [利用手順](../ai-coding-agents.md#71-jevによる設計参照の意味チェック) にある）。対象は `docs/design.md` の章と `docs/adr/` のADR。パス・章番号・anchorの解決はコードで行い、解決した主張と参照先の意味だけをChoiceで判定する。既存の存在検査は保持する。アプリの実行経路や設計契約は変えない（ADR-0001の境界内）。Graph用のTOMLパーサーも変更しない。
+参照元は明示指定した `AGENTS.md`・`.ai/review-guidelines.md`・`.ai/rules/*.md`（PoC 当時。`.ai/rules/` は Issue #283 で廃止し、廃止前の参照元は利用手順（`docs/ai-coding-agents.md` の旧7.1節。Issue #354 で削除）にあった）。対象は `docs/design.md` の章と `docs/adr/` のADR。パス・章番号・anchorの解決はコードで行い、解決した主張と参照先の意味だけをChoiceで判定する。既存の存在検査は保持する。アプリの実行経路や設計契約は変えない（ADR-0001の境界内）。Graph用のTOMLパーサーも変更しない。
 
 - 実装: `scripts/check-design-references.mjs`、`scripts/design-references.mjs`
 - モデル: `jev-1.13.0`（可変aliasを使わない）
@@ -97,4 +99,4 @@ Jev単独の不一致は先述の `content-insufficient_context`。Jevあり確�
 
 Issue #255の主分類は **未達・現在Issueに残す**。測定待ちは解消したが、残条件はユーザー承認後の既存PR #256への反映と、そのHEADでのCI確認である。マージは人間が判断する。移管先や置換PRは作らず、main反映後のclose候補は #255。#240/#242/#156は参照先で、親子フェーズとしては扱わない。次版への改善推奨は、今回の測定条件や完了条件を変更するものではない。
 
-参照: [TypeSafe公式スキル](../../.ai/skills/typesafe-ai/SKILL.md)、[HTTP API](https://docs.typesafe.ai/api)、[Choice](https://docs.typesafe.ai/primitives/choice)、[Citation cookbook](https://docs.typesafe.ai/cookbooks/citation_check)。
+参照: TypeSafe公式スキル（`.ai/skills/typesafe-ai/`。Issue #354 で削除）、[HTTP API](https://docs.typesafe.ai/api)、[Choice](https://docs.typesafe.ai/primitives/choice)、[Citation cookbook](https://docs.typesafe.ai/cookbooks/citation_check)。

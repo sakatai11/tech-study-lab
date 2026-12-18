@@ -41,6 +41,7 @@ ls content/<domain>/<topic>/ 2>/dev/null   # 既存レッスンと連番の確�
 `.ai/agents/content-author.md` の定義で `content-author` エージェントを起動し、次を渡す。
 
 - domain / topic / 新規か改訂か、次の lessonId の連番
+- 新規レッスンでは作成日を渡し、frontmatter の `publishedAt` に引用符付きの `"YYYY-MM-DD"` で記入させる。改訂では初回公開日を維持する。
 - テーマ・補足指示（引数から）
 - 既存レッスンの一覧（あれば）
 
