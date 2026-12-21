@@ -166,8 +166,8 @@
       "lines": 42
     },
     "apps/web/src/features/dashboard/server/load-dashboard.ts": {
-      "sha256": "e80dadef9257771457a1498b3466f13461f534ceb81de3212f9de25e980846b9",
-      "lines": 67
+      "sha256": "2a61e9d33d70caac42d41a9fd763bd6d6e87292dcc34ec0d6abbdf88f3f08a3e",
+      "lines": 66
     },
     "apps/web/src/features/domains/api/domains-api.ts": {
       "sha256": "f07ef05b1095e41849655a03f148d79b2008d77b95ccde17c86b0284953172da",
