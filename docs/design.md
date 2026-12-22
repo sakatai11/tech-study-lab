@@ -202,7 +202,7 @@ content / API から feature component へ至るまでのデータの流れを�
 - `/learn/...` と `/quiz/...` は content 由来の標準 SSG を維持する。`generateStaticParams` で全 params を返し、route params は `lib/content` の `getLessonRouteParams()` / `getTopicRouteParams()` / `getQuizRouteParams()` を feature loader 経由で読み、page から `lib/content` を直接 import しない。
 - `/learn` は固定URLの静的 RSC としてプリレンダリングする。`features/lesson/server` の一覧 loader が共通 content loader から全トピックとレッスン数を取得し、mapper で領域別に整形する。領域・トピックの一覧やリンクを画面コードへ固定しない。
 
-- `/quiz` は固定URLの静的 RSC としてプリレンダリングする。`features/quiz/server` の一覧 loader が共通 content loader からトピックとレッスンを取得し、純粋 mapper で領域・トピック別の ViewModel（タイトル・問題数・開始リンク）に整形する。共通ナビは一覧へ、ホームは先頭レッスンへ遷移する。
+- `/quiz` は固定URLの静的 RSC としてプリレンダリングする。`features/quiz/server` の一覧 loader が共通 content loader からトピックとレッスンを取得し、純粋 mapper で領域・トピック別の ViewModel（タイトル・問題数・開始リンク）に整形する。演習への導線は共通ナビの「演習」が担い、一覧へ遷移する。ホームには演習への直接リンクを置かない。
 
 - スキーマは `packages/shared` に集約し二重定義しない（既存 `schema/content`・`db/schema`・`srs/sm2` を土台に拡張）。
 - 同一スキーマを **3 経路で共有**：①content のビルド時パース検証、②API 入力の `zValidator`、③フロントの型（`z.infer`）。
