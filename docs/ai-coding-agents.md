@@ -100,6 +100,17 @@ hookの生成物（`.claude/settings.json` の `hooks`、`.codex/hooks.json`）�
 
 Codexのプロジェクトローカルhooksは、プロジェクトが信頼済みの場合にだけ有効となる。信頼確認を迂回する実行オプションは通常使用しない。
 
+### 6.1 編集後の整形hookの適用範囲（Claude Code）
+
+`.claude/settings.json` の `Edit` / `Write` hookは、メインエージェントだけでなくサブエージェントの編集にも適用される。Claude Code 2.1.355 で、`general-purpose` と `content-author` の `Write` / `Edit` の後に `.json` がBiomeで整形されることを確認した（2026-12-24、Issue #13）。サブエージェント用の追加設定は要らない。
+
+ただし、次の場合は編集後もBiomeの形式にならないことがある。いずれもメインエージェントとサブエージェントに共通する。
+
+- **個人設定のhookが別の整形ツールを実行する**: `~/.claude/settings.json` のhookはプロジェクトのhookと併せて実行される。上記の確認では、個人設定の `prettier --write` が対象にする `.ts` だけ、Prettierの既定形式（ダブルクォート・セミコロンあり）で残った。このリポジトリでは、個人設定側の整形hookを対象外にする。
+- **hookの対象外の編集**: `Bash` で書き込んだファイルと、`format-changed-file.sh` が扱う拡張子（`.ts` / `.tsx` / `.js` / `.jsx` / `.json`）以外のファイルは整形されない。
+
+このためhookは編集中の補助とし、整形の保証には使わない。コミットの前に、変更したファイルへ `pnpm biome check --write <ファイル>` を実行し、品質ゲートの `pnpm lint`（`biome check .` を含む）でリポジトリ全体のエラーが0件であることを確かめる。
+
 ## 7. 生成・検証仕様
 
 `.ai/hooks/hooks-source.json` はhookの意図と必須処理を定義する中立ファイルである。`scripts/sync-agent-config.mjs` はこれを検証し、次の生成物を同期する。
