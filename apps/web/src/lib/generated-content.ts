@@ -12,6 +12,13 @@ export const bundledContent = {
       body: '\nバックエンドが利用者を識別し、操作を許可するための基礎を学びます。認証と認可の違い、サーバー側での権限チェック、Cookie セッションと JWT の特性、パスワードの安全な保存方法を身につけましょう。\n',
     },
     {
+      topic: 'nuxt',
+      title: 'Nuxt 4 の基礎',
+      order: 2,
+      relativePath: 'frontend/nuxt/index.md',
+      body: '\nVue 3 の上に SSR やルーティング、データ取得の仕組みを載せたフレームワーク Nuxt を、現在の安定版である Nuxt 4 を前提に学びます。自動インポートとディレクトリ規約、ファイルベースルーティング、`useState` による状態の共有、`useFetch`・`useAsyncData` によるデータ取得と SSR の関係、server routes と runtimeConfig、route middleware と plugins を整理し、既存の Nuxt 3 のプロジェクトを読むときに気づくべき変更点もあわせて身につけましょう。\n',
+    },
+    {
       topic: 'react',
       title: 'React の基礎',
       order: 0,
@@ -161,6 +168,153 @@ export const bundledContent = {
       ],
       relativePath: 'backend/auth/backend-auth-01.md',
       body: "\n# 認証と認可の基本とセッション管理\n\nWeb アプリのバックエンドでは、リクエストごとに「この人は誰か」「この人にこの操作を許すか」を判断する必要があります。この 2 つを混同すると、ログインさえしていれば何でもできてしまうような API が生まれます。このレッスンでは、認証と認可の違いから、Cookie セッション、JWT、パスワード保存までを順に整理します。\n\n## 認証と認可は別の問い\n\n- **認証（Authentication）**: 「あなたは誰か」を確かめること。パスワードや多要素認証などで本人を識別します。\n- **認可（Authorization）**: 「あなたはこの操作をしてよいか」を判断すること。ロールや所有者などの権限をもとに許可します。\n\nHTTP のステータスコードもこの違いに対応します。\n\n| 状況 | ステータス |\n| --- | --- |\n| 認証情報がない、または無効（未ログイン、期限切れなど） | 401 Unauthorized |\n| 本人は識別できているが、操作が許可されていない | 403 Forbidden |\n\n> [!TIP]\n> 名前が紛らわしいですが、401 は実質的に「未認証」、403 は「認可されていない」と覚えると使い分けやすくなります。\n\n## 認可はサーバーで、毎リクエスト、オブジェクト単位で\n\n次のコードは、ログインしているかどうかだけを確認している危険な例です。\n\n```ts bad\n// 認証は確認しているが、認可がない\napp.get('/orders/:id', requireLogin, async (c) => {\n  const order = await db.orders.findById(c.req.param('id'))\n  return c.json(order)\n})\n```\n\nログイン済みなら誰でも `/orders/1`、`/orders/2`、…と ID を変えて他人の注文を取得できます。これが **IDOR（Insecure Direct Object Reference）** です。画面側で他人の注文へのリンクを出さなくても、攻撃者は API を直接呼べるため、UI で隠すことは対策になりません。クライアントはあくまで利用者が操作する場所で、信頼できる境界はサーバーです。\n\n対策は、対象のオブジェクトごとに所有者や権限を検証することです。\n\n```ts good\napp.get('/orders/:id', requireLogin, async (c) => {\n  const user = c.get('user')\n  const order = await db.orders.findById(c.req.param('id'))\n\n  // 存在しない場合と他人のものの場合を同じ応答にすると、存在の有無も隠せる\n  if (!order || order.ownerId !== user.id) {\n    return c.json({ error: 'not found' }, 404)\n  }\n  return c.json(order)\n})\n```\n\nここでは存在しない場合と他人のものの場合を同じ 404 にしています。一方、「見えているが操作が許されない」場合は 403 を返すのが自然です。どちらを採用するかは設計次第ですが、**検証そのものを省かない**ことが重要です。\n\nポイントは次の 3 つです。\n\n1. 認可は**サーバー側**で行う（UI の出し分けは使い勝手のためで、セキュリティ対策ではない）。\n2. **毎リクエスト**検証する（ログイン時に一度確認して終わりにしない）。\n3. ロールだけでなく、**対象オブジェクトとの関係**（所有者かどうか）まで確認する。\n\n## Cookie セッションと安全な属性\n\nセッション方式では、ログイン成功時にサーバーがセッション ID を発行し、Cookie に入れてブラウザに渡します。以降のリクエストで Cookie 内のセッション ID からサーバー側のセッション情報を引き当てます。セッション ID は「持っていれば本人として扱われる」秘密情報なので、Cookie の属性で守ります。\n\n```ts\nimport { setCookie } from 'hono/cookie'\n\nsetCookie(c, '__Host-sid', sessionId, {\n  httpOnly: true, // JavaScript から読めない\n  secure: true, // HTTPS のときだけ送る\n  sameSite: 'Lax', // 別サイト起点のリクエストへの送信を制限する\n  path: '/',\n  maxAge: 60 * 60 * 8,\n})\n```\n\n- **HttpOnly**: `document.cookie` から読めなくなります。XSS があってもセッション ID そのものは読み出されにくくなります。ただし XSS を防ぐものではありません。\n- **Secure**: HTTPS 通信のときだけ Cookie を送ります。平文の HTTP で盗聴されるのを防ぎます。\n- **SameSite**: 別サイトから発生したリクエストへの Cookie 送信を制限します。`Lax` は別サイトからの POST などで Cookie を送らず、CSRF のリスクを下げます。ただしトップレベルの GET ナビゲーション（リンクのクリックなど）では Cookie が送られるため、状態を変える処理を GET にしてはいけません。重要な操作には CSRF トークンなど別の対策も組み合わせるのが堅実です。\n\n> [!TIP]\n> `__Host-` というプレフィックスを付けると、ブラウザが Secure 属性と `Path=/` を必須とし、Domain 属性を許さないため、設定ミスを防ぎやすくなります。\n\n## ログイン時にセッション ID を再生成する\n\n**セッション固定化（Session Fixation）** は、攻撃者が先に取得した（あるいは自分で決めた）セッション ID を被害者に使わせ、被害者がログインした後に同じ ID で成り済ます攻撃です。ログインの前後でセッション ID が変わらなければ、攻撃者はログイン後の被害者のセッションをそのまま使えてしまいます。\n\n対策は、認証に成功した時点で**新しいセッション ID を発行し、古い ID を無効にする**ことです。\n\n```ts\nimport { getCookie, setCookie } from 'hono/cookie'\n\napp.post('/login', async (c) => {\n  const { email, password } = await c.req.json()\n  const user = await verifyCredentials(email, password)\n  if (!user) return c.json({ error: 'invalid credentials' }, 401)\n\n  const oldId = getCookie(c, '__Host-sid')\n  if (oldId) await sessionStore.destroy(oldId) // 古いセッションを破棄\n\n  const newId = await sessionStore.create({ userId: user.id }) // 新しい ID を発行\n  setCookie(c, '__Host-sid', newId, { httpOnly: true, secure: true, sameSite: 'Lax', path: '/' })\n  return c.json({ ok: true })\n})\n```\n\n> [!TIP]\n> 権限が上がるタイミング（ログイン、管理者への昇格など）で ID を作り直す、と覚えておくとよいでしょう。ログアウト時にもサーバー側のセッションを破棄します。\n\n## JWT の特性と注意点\n\nJWT（JSON Web Token）は、ヘッダー・ペイロード・署名をドット区切りで連結したトークンです。サーバーが状態を持たなくても検証できる便利さがありますが、性質を誤解すると事故につながります。\n\n- **署名は改ざん検知であって暗号化ではない**: 署名付き JWT のペイロードは Base64URL エンコードされているだけで、誰でもデコードして読めます。パスワードや個人情報などの秘密は入れません。\n- **即時失効が難しい**: 自己完結型なので、発行済みトークンは `exp` まで有効です。漏えいしても、サーバー側で失効リストなどの仕組みを追加しない限り止められません。対策として、アクセストークンの有効期限を短くし、必要に応じて失効の仕組みを併用します。\n- **検証時に許可する `alg` を固定する**: ヘッダーの `alg` は送り手が書ける値です。検証側で許可するアルゴリズムを固定しないと、想定外のアルゴリズム（過去には `none` や、公開鍵を共通鍵として扱わせる攻撃）が使われる恐れがあります。\n- **ヘッダーが指す鍵を無条件に信用しない**: ヘッダーの `jwk` や `jku` などが指す鍵を、検証にそのまま使ってはいけません。攻撃者が自分の鍵を指定して署名したトークンを通せてしまうため、検証鍵はサーバー側で管理した信頼できるものに限ります。\n\n```ts\nimport { jwtVerify } from 'jose'\n\nconst { payload } = await jwtVerify(token, secretKey, {\n  algorithms: ['HS256'], // 許可するアルゴリズムを明示する\n  issuer: 'https://api.example.com', // 発行者も確認する\n  requiredClaims: ['exp'], // exp の無い（期限切れにならない）トークンを拒否する\n})\n// exp は含まれているときだけ検証されるため、requiredClaims で必須にする。期限切れなら例外を投げる\n```\n\nJWT を使うか Cookie セッションを使うかはどちらが優れているという話ではなく、失効のしやすさ、スケールのさせやすさ、クライアントの種類などで選びます。ブラウザ中心のアプリでは、HttpOnly Cookie のセッションがシンプルで安全に運用しやすい選択肢です。\n\n## パスワードは遅いハッシュで保存する\n\nパスワードは、データベースが漏えいしても元の値が分かりにくい形で保存します。\n\n- **平文や可逆な暗号化はしない**: 鍵が漏れると全て読まれます。パスワードは復号する必要がなく、入力値のハッシュを保存済みのハッシュと比較すれば十分です。\n- **SHA-256 のような高速ハッシュ単体は不向き**: 速いということは、攻撃者が大量の候補を高速に試せるということです。\n- **Argon2 や bcrypt などのパスワード用ハッシュを使う**: ソルト（ユーザーごとのランダムな値）を使い、計算コストを調整して意図的に遅くできます。ソルトはハッシュ値に含めて保存されるのが一般的です。\n\n```ts\nimport argon2 from 'argon2'\n\nconst hash = await argon2.hash(password) // ソルトとパラメータはハッシュ文字列に含まれる\n// 保存するのは hash のみ\n\nconst ok = await argon2.verify(hash, inputPassword)\n```\n\nどのアルゴリズムでもコストなどのパラメータは時間とともに見直し、ライブラリが推奨する設定に従います。自前でアルゴリズムを組み合わせるのではなく、実績のあるライブラリの標準的な使い方に従うことが基本です。\n\n## まとめ\n\n- 認証は「誰か」、認可は「何をしてよいか」。未認証は 401、認可されていないのは 403。\n- 認可はサーバー側で毎リクエスト、オブジェクトの所有者まで検証する。UI で隠すだけでは IDOR を防げない。\n- セッション Cookie には HttpOnly / Secure / SameSite を付け、ログイン時にセッション ID を再生成する。\n- JWT の署名は暗号化ではない。有効期限を短くし、`alg` などを検証側で固定する。\n- パスワードは Argon2 や bcrypt のような遅いハッシュで保存する。\n",
+    },
+    {
+      domain: 'frontend',
+      topic: 'nuxt',
+      lessonId: 'frontend-nuxt-01',
+      title: 'Nuxt 4 の基本機能とデータ取得',
+      estimatedMinutes: 35,
+      publishedAt: '2026-12-26',
+      questions: [
+        {
+          id: 'frontend-nuxt-01-q1',
+          type: 'mcq',
+          prompt:
+            'Nuxt 4 の既定のディレクトリ構成で、契約の一覧ページ、契約の検索条件をまとめた composable、契約の一覧を返すモック API の3つのファイルを置く場所の組み合わせとして正しいものはどれですか？',
+          choices: [
+            'ページは pages/contracts/index.vue、composable は composables/useContractFilter.ts、API は server/api/contracts.get.ts。Nuxt 4 でもプロジェクトのルート直下に並べるのが既定',
+            'ページは app/pages/contracts/index.vue、composable は app/composables/useContractFilter.ts、API は server/api/contracts.get.ts（server はプロジェクトのルート直下）',
+            'ページは app/pages/contracts/index.vue、composable は app/composables/useContractFilter.ts、API は app/server/api/contracts.get.ts。Nuxt 4 ではすべてを app の中に入れる',
+            'ページは app/pages/contracts/index.vue、API は server/api/contracts.get.ts。composable はどこに置いても自動インポートされないので、置き場所を決めずに各ページで import 文を書く',
+          ],
+          answerIndex: 1,
+          explanation:
+            'Nuxt 4 では既定のソースディレクトリ（srcDir）が app になり、pages・components・composables・utils・layouts・middleware・plugins は app の下に置きます。一方で server・public・layers・modules はプロジェクトのルート直下から解決されるので、モック API は server/api/contracts.get.ts に置きます。ルート直下に pages や composables を並べるのは Nuxt 3 の既定の構成です。server を app の中に入れるのは誤りで、app はブラウザでも動くアプリ側のコード、server はサーバーだけで動くコードと分かれています。app/composables のファイルは自動インポートされるので、各ページで import 文を書く必要はありません。',
+        },
+        {
+          id: 'frontend-nuxt-01-q2',
+          type: 'mcq',
+          prompt:
+            '契約の詳細ページを /contracts/123 のような URL で表示し、一覧の各行から詳細へ移動させたいと考えています。Nuxt のファイルベースルーティングに沿った作り方として正しいものはどれですか？',
+          choices: [
+            'app/pages/contracts/id.vue を作り、nuxt.config の routes に /contracts/:id を登録する。一覧からは `<a href>` で移動する',
+            'app/router.ts に vue-router のルート定義を書き、`router.push` だけで画面を移動する。Nuxt ではページのファイルからルートは作られない',
+            'app/pages/contracts/[id].vue を作り、ページの中で useRoute() の params.id から契約 ID を読む。一覧からは NuxtLink で移動する',
+            'app/pages/contracts/[id].vue を作り、契約 ID はページの props として受け取る。NuxtLink はプリフェッチ専用で画面は移動しないので、移動には `<a href>` を使う',
+          ],
+          answerIndex: 2,
+          explanation:
+            'Nuxt では app/pages の Vue ファイルがそのままルートになり、角括弧で囲んだファイル名 [id].vue が動的なパラメータ :id になります。パラメータは useRoute() の params.id で読みます。画面の移動には NuxtLink を使います。NuxtLink は a 要素として描画され、ハイドレーション後は JavaScript で画面を切り替え、表示範囲に入ったリンク先を先読みします。ファイル名を id.vue にすると /contracts/id という固定の URL になり、ルートを手で登録する仕組みも不要です。Nuxt のルーティングは vue-router を土台にしていますが、ルート定義はページのファイルから自動で作られます。パラメータが props で自動的に渡されることはなく、`<a href>` で移動するとページ全体が読み込み直されます。',
+        },
+        {
+          id: 'frontend-nuxt-01-q3',
+          type: 'mcq',
+          prompt:
+            'ログイン中のユーザー名を、ヘッダーとマイページの両方で同じ値として使いたいと考えています。SSR で動く Nuxt アプリの状態の持ち方として適切なものはどれですか？',
+          choices: [
+            "composables/useCurrentUser.ts の関数の外（モジュールのトップレベル）に `const name = ref('')` を置き、関数はその ref を返す。どのコンポーネントからも同じ ref が返るので最も簡単",
+            "ヘッダーとマイページのそれぞれで `const name = ref('')` を作る。Nuxt の自動インポートで同じ名前の ref は1つにまとめられる",
+            "composable の中で `useState('current-user-name', () => '')` を返す。同じキーの状態はアプリの中で共有され、サーバーで設定した値はクライアントへ引き継がれる",
+            'useState にユーザーを表すクラスのインスタンス（メソッドを持つオブジェクト）をそのまま入れる。useState は ref の代わりなので、どんな値でも入れられる',
+          ],
+          answerIndex: 2,
+          explanation:
+            'useState は SSR に対応した ref の代わりで、同じキーで呼んだ箇所が同じ状態を共有します。サーバーで設定した値は HTML と一緒に送られ、クライアントのハイドレーションで引き継がれます。モジュールのトップレベルに ref を置くと、サーバーではその状態がすべてのリクエストで共有され、別のユーザーのデータが混ざったりメモリリークの原因になったりします。公式ドキュメントも、script setup や setup の外で ref を定義しないよう注意しています。コンポーネントごとに ref を作ると別々の状態になり、自動インポートが同じ名前の ref をまとめることもありません。useState の値はクライアントへ送るためにシリアライズされるので、クラスや関数、シンボルのようにシリアライズできない値は入れません。',
+        },
+        {
+          id: 'frontend-nuxt-01-q4',
+          type: 'mcq',
+          prompt:
+            "SSR で動く Nuxt 4 のページの script setup に `const contracts = await $fetch('/api/contracts')` と書き、取得した契約をテンプレートで表示しています。このページを URL を直接開いて表示したとき、何が起きますか？",
+          choices: [
+            'サーバーで HTML を作るときに一度取得し、クライアントのハイドレーションでもう一度同じリクエストを送る',
+            '$fetch はブラウザでしか動かないので、サーバーでの描画ではエラーになる',
+            '$fetch の結果は Nuxt が自動でペイロードに入れるので、サーバーで一度取得するだけで済む。useFetch との違いは書き方だけ',
+            'script setup の await はサーバーでだけ実行されるので、クライアントでは contracts が空になり、画面から一覧が消える',
+          ],
+          answerIndex: 0,
+          explanation:
+            'script setup のコードはサーバーでの描画とクライアントのハイドレーションの両方で実行されます。$fetch はただのリクエストで、結果をペイロードに入れる仕組みを持たないため、サーバーで取得したあとクライアントでも同じリクエストが送られます。二重の取得は無駄なだけでなく、ハイドレーションの不一致や操作できるまでの遅れの原因にもなります。useFetch（や useAsyncData）はサーバーで取得した結果を useNuxtApp().payload に入れてクライアントへ送るので、ハイドレーションで取得し直しません。$fetch はサーバーでもクライアントでも動きます。script setup の await はクライアントでも実行され、一覧が消えるわけではありません。$fetch は、ボタンを押したときの保存のように、ユーザーの操作をきっかけにクライアントで送るリクエストに使います。',
+        },
+        {
+          id: 'frontend-nuxt-01-q5',
+          type: 'mcq',
+          prompt:
+            'ページのテンプレートで、ブラウザの localStorage に保存した「最後に開いた契約」の名前を表示しようとしたところ、SSR で開いたときに警告やエラーが出ました。原因と対処として最も適切なものはどれですか？',
+          choices: [
+            "localStorage は useState に入れれば SSR でも読めるので、`useState('last', () => localStorage.getItem('last'))` と書き換える",
+            'サーバーには localStorage がなく、HTML とクライアントの描画も食い違う。onMounted の中で読むか、ClientOnly で囲む',
+            'ハイドレーションの不一致は開発時だけの警告で本番では起きないので、気にせずそのままにしておく',
+            'nuxt.config で ssr を true にすると、サーバーでもブラウザの API が使えるようになる',
+          ],
+          answerIndex: 1,
+          explanation:
+            'サーバーにはブラウザの API（window や localStorage）がないので、サーバーでの描画中に読むとエラーになります。仮にクライアントだけで値を読めても、サーバーが作った HTML とクライアントの最初の描画結果が食い違い、ハイドレーションの不一致になります。ブラウザでしか分からない値は、ハイドレーションのあとに動く onMounted の中で読んで ref に入れるか、ClientOnly コンポーネントで囲んでクライアントだけで描画します。useState の初期化関数もサーバーで実行されるので、localStorage を読むとサーバーでエラーになります。不一致は本番でも起き、画面のちらつきや表示のずれにつながります。ssr を true にするのは SSR の既定の設定で、サーバーにブラウザの API を用意するものではありません。',
+        },
+        {
+          id: 'frontend-nuxt-01-q6',
+          type: 'mcq',
+          prompt:
+            "外部の契約 API を呼ぶための秘密のトークンと、画面に表示しても問題ない API のベース URL を、nuxt.config で `runtimeConfig: { apiToken: '', public: { apiBase: '' } }` と定義しました。トークンを使って外部 API を呼ぶコードの置き場所と読み方として適切なものはどれですか？",
+          choices: [
+            'ページの script setup で useRuntimeConfig().apiToken を読み、$fetch のヘッダーに付けて外部 API を直接呼ぶ。runtimeConfig の値はサーバーでしか読めないので安全',
+            'トークンも public に移し、どのページからでも useRuntimeConfig().public.apiToken で読めるようにする。public の値は暗号化されてクライアントに送られる',
+            'トークンを useState に入れてクライアントへ渡し、ページから外部 API を呼ぶ。useState の値は HTML に含まれない',
+            'server route で useRuntimeConfig(event).apiToken を読んで外部 API を呼び、ページは useFetch でその server route を呼ぶ',
+          ],
+          answerIndex: 3,
+          explanation:
+            'runtimeConfig のトップレベルのキーはサーバーだけで読める秘密の値、public の中のキーはクライアントにも送られる公開の値です。秘密のトークンは server route のようにサーバーだけで動くコードで読み、ページはその server route を呼ぶようにすれば、トークンがブラウザに渡りません。server route では useRuntimeConfig(event) と event を渡すと、実行時の環境変数の値が反映されます。値は nuxt.config に書かず、NUXT_ で始まる環境変数（apiToken なら NUXT_API_TOKEN）で渡します。ページの script setup はクライアントでも動き、クライアントの useRuntimeConfig() からは public（と app）のキーしか読めないので、トークンは undefined になります。public の値はページのペイロードに平文で入り、誰でも読めます。useState の値もクライアントへ送られるため、公式ドキュメントは秘密の値を useState に渡さないよう注意しています。',
+        },
+        {
+          id: 'frontend-nuxt-01-q7',
+          type: 'mcq',
+          prompt:
+            'ログインしていないユーザーが契約の管理画面を開いたら、ログインページへ移動させたいと考えています。route middleware を使う実装として正しいものはどれですか？',
+          choices: [
+            "app/middleware/auth.ts で未ログインなら `navigateTo('/login')` を返し、管理画面のページで `definePageMeta({ middleware: 'auth' })` と指定する",
+            'app/plugins/auth.ts に defineNuxtPlugin を書き、その中で未ログインかどうかを確かめて location.href でログインページへ移動させる。plugin はページを移動するたびに実行される',
+            'app/middleware/auth.ts の中で useRoute() を呼んで移動先を調べ、未ログインなら false を返す。false を返すと、Nuxt がログインページへ自動でリダイレクトする',
+            'route middleware はクライアントでの画面の移動でだけ実行されるので、URL を直接開いたときのために、同じ判定を各ページの onMounted にも書いておく',
+          ],
+          answerIndex: 0,
+          explanation:
+            '名前付きの route middleware は app/middleware に置き、defineNuxtRouteMiddleware で定義します。何も返さなければ移動はそのまま続き、navigateTo を返すとそのパスへリダイレクトし、abortNavigation を返すと移動を止めます。ページ側では definePageMeta の middleware に名前を指定します。移動先や移動元は useRoute() ではなく、引数の to と from で読みます。false は Nuxt が案内している戻り値ではなく、返してもログインページへは移動しません。移動を止めるなら abortNavigation、リダイレクトするなら navigateTo を返します。SSR では、最初に開いたページの middleware がサーバーでの描画時とクライアントの両方で実行されるので、onMounted に同じ判定を重ねて書く必要はありません。plugin は Vue アプリを作るときに実行され（SSR ではリクエストごとにサーバーで1回、ブラウザで1回）、ページの移動ごとには実行されないので、移動を見張る用途には向きません。',
+        },
+        {
+          id: 'frontend-nuxt-01-q8',
+          type: 'mcq',
+          prompt:
+            "Nuxt 4 のページで `const { data } = await useFetch('/api/contracts/1')` と書き、ボタンを押したら `data.value.status = '審査中'` と書き換えるようにしました。画面のステータス表示はどうなりますか？（useFetch のオプションは既定のままとします）",
+          choices: [
+            'すぐに「審査中」に変わる。data は ref なので、ネストしたプロパティを書き換えても Vue が変化を検知して画面を更新する',
+            '書き換えた瞬間に useFetch が値の変化を検知して API を呼び直し、サーバーの値で上書きされる',
+            'data は読み取り専用の ref として返されるので、代入した時点でエラーになる',
+            '表示は変わらない。Nuxt 4 の data は既定で shallowRef なので、ネストしたプロパティをその場で書き換えても検知されない',
+          ],
+          answerIndex: 3,
+          explanation:
+            'Nuxt 4 では、useFetch と useAsyncData の data が既定で shallowRef になりました（deep オプションの既定値が false）。shallowRef は .value の置き換えだけを検知するので、data.value.status のようにネストしたプロパティをその場で書き換えても画面は更新されません。スプレッド構文で作った新しいオブジェクトを data.value に代入して値ごと置き換えるか、深く追跡する必要があるときだけ deep オプションに true を指定します。Nuxt 3 では data が深いリアクティブだったため、同じコードで表示が変わっていました。プロパティの書き換えで API が呼び直されることはなく、呼び直すには refresh を使います。data は読み取り専用ではないので、代入でエラーにはなりません。',
+        },
+        {
+          id: 'frontend-nuxt-01-q9',
+          type: 'mcq',
+          prompt:
+            'Nuxt 3 で書かれたプロジェクトを Nuxt 4 に上げます。次のうち、書き換えないと意図と違う動きになるおそれがあるコードはどれですか？',
+          choices: [
+            '契約の詳細ページ [id].vue で、useRoute().params.id から契約 ID を読んでいるコード',
+            'useFetch の結果に対して `v-if="data !== null"` で「読み込み済み」を判定し、契約の詳細を表示しているコード',
+            "composable の中で `useState('current-user-name', () => '')` を返しているコード",
+            '一覧の各行から NuxtLink で詳細ページへ移動しているコード',
+          ],
+          answerIndex: 1,
+          explanation:
+            'Nuxt 4 では、useFetch と useAsyncData の data と error の既定値が null から undefined に変わりました。そのため、取得が終わっていないとき（lazy を true にした場合や、server を false にした場合）や取得に失敗したとき、data は undefined のままで、`data !== null` は true になり、値のない詳細を表示しようとしてしまいます。`data.value === null` のように null と比べている箇所は見直し、status を見て判定するのが確実です。ファイル名の動的ルートと useRoute().params、useState、NuxtLink の基本的な使い方は Nuxt 4 でも変わりません。ほかにも、同じキーのデータ取得が状態を共有するようになったこと、data が shallowRef になったこと、pending が status と揃ったことなど、データ取得まわりに変更が集まっています。',
+        },
+      ],
+      relativePath: 'frontend/nuxt/frontend-nuxt-01.md',
+      body: "\n# Nuxt 4 の基本機能とデータ取得\n\nNuxt は、Vue 3 の上にルーティング、サーバーサイドレンダリング（SSR）、データ取得、サーバー側の API などをまとめて載せたフレームワークです。React に対する Next.js に近い立場にあります。このレッスンでは、Vue 3 のリアクティビティとコンポーネント設計（フロントエンド領域の Vue 3 のレッスン）を前提に、Nuxt に固有の機能を一通り整理します。\n\n扱うのは現在の安定版の Nuxt 4 です。Nuxt 3 は 2026年7月31日にサポートが終了しましたが、Nuxt 3 で書かれたプロジェクトを読む場面はまだ多くあります。そのため、各章で Nuxt 3 と違う箇所には注記を入れ、最後の章で変更点をまとめます。\n\n> [!NOTE]\n> Vue 3 の最初のレッスンの課題では、既存のプロジェクトを読み書きする練習として、あえて Nuxt 3 でプロジェクトを作りました。このレッスンの内容は Nuxt 4 を前提にしているので、手元のプロジェクトと違う箇所は「Nuxt 3 から 4 への変更点」の章で確かめてください。\n\n## Nuxt が用意するもの: 自動インポートとディレクトリ規約\n\nNuxt は、決まったディレクトリにファイルを置くだけで機能が有効になる「規約」で動きます。Nuxt 4 の既定の構成は次のとおりです。\n\n```text\nmy-app/\n├── app/                 # アプリ側（ブラウザでも動く）のコード\n│   ├── app.vue\n│   ├── pages/           # ファイルがそのままルートになる\n│   ├── components/      # コンポーネント（自動インポート）\n│   ├── composables/     # composable（自動インポート）\n│   ├── utils/           # ヘルパー関数（自動インポート）\n│   ├── layouts/\n│   ├── middleware/      # route middleware\n│   └── plugins/         # plugin\n├── server/              # サーバーだけで動くコード\n│   ├── api/             # server routes（/api/...）\n│   └── utils/           # サーバー用のヘルパー（server の中で自動インポート）\n├── public/              # そのまま配信する静的ファイル\n└── nuxt.config.ts\n```\n\n大きな分かれ目は、**app はアプリ側、server はサーバー側**ということです。app のコードは SSR ではサーバーでも動きますが、最終的にはブラウザに送られます。server のコードはサーバーだけで動き、ブラウザには送られません。\n\napp/components・app/composables・app/utils に置いたものは**自動インポート**されます。Vue の `ref`・`computed`・ライフサイクルフックや、Nuxt の `useFetch`・`useState` なども同じく自動インポートされるので、import 文を書かずに使えます。\n\n```vue\n<script setup lang=\"ts\">\n// import 文がなくても ref・computed・useFetch・自作の useContractFilter が使える\nconst { data: contracts } = await useFetch('/api/contracts')\nconst { keyword, filtered } = useContractFilter(contracts)\n</script>\n```\n\nimport を明示したいときは `#imports` から読み込めます。\n\nNuxt の composable（`useFetch` や `useState` など）は、Nuxt のアプリの文脈が必要です。そのため、script setup・plugin・route middleware の中で呼びます。イベントハンドラやタイマーの中など、それ以外の場所で呼ぶと「Nuxt instance is unavailable」というエラーになることがあります。\n\n> [!NOTE]\n> Nuxt 3 ではプロジェクトのルート直下に pages・components・composables を並べるのが既定でした。Nuxt 4 では既定のソースディレクトリ（srcDir）が app になり、server や public はルート直下に残ります。詳しくは最後の章で扱います。\n\n## ファイルベースルーティング\n\napp/pages の中の Vue ファイルが、そのまま URL（ルート）になります。ルートの定義を手で書く必要はありません。土台には vue-router が使われています。\n\n| ファイル | URL |\n| --- | --- |\n| `app/pages/index.vue` | `/` |\n| `app/pages/contracts/index.vue` | `/contracts` |\n| `app/pages/contracts/[id].vue` | `/contracts/:id`（例 `/contracts/123`） |\n\n角括弧で囲んだファイル名は動的なパラメータになります。パラメータは `useRoute()` で読みます。\n\n```vue\n<!-- app/pages/contracts/[id].vue -->\n<script setup lang=\"ts\">\nconst route = useRoute()\n// /contracts/123 を開くと route.params.id は '123'\nconst { data: contract } = await useFetch(() => `/api/contracts/${route.params.id}`)\n</script>\n\n<template>\n  <h1>{{ contract?.title }}</h1>\n  <NuxtLink to=\"/contracts\">一覧へ戻る</NuxtLink>\n</template>\n```\n\nページ間の移動には `NuxtLink` を使います。NuxtLink は a 要素として描画され、ハイドレーションのあとは JavaScript で画面を切り替えます。表示範囲に入ったリンク先は先読み（プリフェッチ）されます。`<a href>` で移動すると、アプリ全体を読み込み直すことになります。\n\nページの設定は `definePageMeta` に書きます。`validate` で false を返すと 404 になるので、パラメータの形式を確かめるのに使えます。\n\n```ts\ndefinePageMeta({\n  validate: (route) => /^\\d+$/.test(String(route.params.id)),\n})\n```\n\n> [!NOTE]\n> Nuxt 4 では、`definePageMeta` で指定した `name` や `path` は `route.meta` には入らず、ルートオブジェクト（`route.name` など）にだけ載ります。Nuxt 3 のコードで `route.meta.name` を読んでいる箇所は見直しが必要です。詳しくは最後の章で扱います。\n\n## useState でアプリ全体の状態を共有する\n\nVue 3 のコンポーネント設計のレッスンでは、composable は呼び出すたびに新しい ref を作るので、コンポーネントごとに状態が別々になることを確かめました。また、関数の外（モジュールのトップレベル）に ref を置けば共有できるものの、SSR では問題になると触れました。\n\nSSR では、サーバーのプロセスが多くのリクエストをまとめて処理します。モジュールのトップレベルの ref は、サーバーではすべてのリクエストで1つのものが共有されるので、あるユーザーの状態が別のユーザーのページに混ざったり、メモリリークになったりします。\n\n```ts bad\n// app/composables/useCurrentUser.ts\n// サーバーではすべてのリクエストでこの ref が共有される\nconst name = ref('')\n\nexport const useCurrentUser = () => name\n```\n\nNuxt では、この用途に `useState` を使います。useState は SSR に対応した ref の代わりで、同じキーで呼んだ箇所が同じ状態を共有します。状態はリクエストごとに作られ、サーバーで設定した値は HTML と一緒に送られて、クライアントのハイドレーションで引き継がれます。\n\n```ts good\n// app/composables/useCurrentUser.ts\nexport const useCurrentUser = () => useState<string>('current-user-name', () => '')\n```\n\n- 第1引数のキーで状態を識別します。同じキーなら、どのコンポーネントから呼んでも同じ状態です。\n- 第2引数は初期値を返す関数です。共有の定数を返さず、呼ばれるたびに新しい値を返します。\n- 値はクライアントへ送るためにシリアライズされます。クラス、関数、シンボルのようにシリアライズできない値は入れません。\n- useState は composable で包んで使うと、キーの書き間違いを防げて型も付けやすくなります。\n\n> [!WARNING]\n> script setup や setup の外で `const state = ref()` を定義しないでください。Nuxt の公式ドキュメントも、サーバーでリクエストをまたいで状態が共有され、メモリリークの原因になると注意しています。\n\nuseState は、ログイン中のユーザー名や画面のテーマのような、小さく単純な共有の状態に向いています。状態を変える処理（アクション）が増えたり、状態の数が多くなったりしたら、Vue の公式の推奨である Pinia のような状態管理ライブラリを使います。Pinia の詳細は後続のレッスンで扱います。\n\n## データ取得: useFetch・useAsyncData と $fetch\n\nNuxt のデータ取得には3つの道具があります。\n\n| 道具 | 役割 | 主な使いどころ |\n| --- | --- | --- |\n| `$fetch` | ただの HTTP リクエスト（ofetch） | ボタンを押したときの保存など、ユーザーの操作をきっかけにした通信 |\n| `useFetch` | URL を渡して取得する。SSR に対応 | ページの表示に必要なデータを script setup で取る |\n| `useAsyncData` | 任意の非同期処理を包む。SSR に対応 | 複数の API をまとめて呼ぶ、独自のクライアントを使うなど |\n\n`useFetch(url)` は、おおむね `useAsyncData(key, () => $fetch(url))` と同じです。どちらも次のような値を返します。\n\n```vue\n<script setup lang=\"ts\">\nconst keyword = ref('')\n\nconst { data, status, error, refresh } = await useFetch('/api/contracts', {\n  query: { keyword }, // リアクティブな値を渡すと、変わるたびに取得し直す\n})\n</script>\n\n<template>\n  <p v-if=\"status === 'pending'\">読み込み中…</p>\n  <p v-else-if=\"error\">取得に失敗しました</p>\n  <ul v-else>\n    <li v-for=\"c in data\" :key=\"c.id\">{{ c.title }}</li>\n  </ul>\n  <button @click=\"refresh()\">再読み込み</button>\n</template>\n```\n\n- **data**: 取得した結果。取得前は `undefined`（default オプションを指定していればその値）です。既定では `shallowRef` なので、値ごと置き換えたときだけ変化が検知されます。\n- **status**: `'idle'`・`'pending'`・`'success'`・`'error'` のいずれか。`pending` は status が `'pending'` のときだけ true になる値です。\n- **error**: 失敗したときのエラー。成功していれば `undefined` です。\n- **refresh**（別名 execute）: 取得し直します。\n\n主なオプションは次のとおりです。\n\n- `lazy: true`: 取得の完了を待たずにページへ移動します（既定では、クライアントでの画面の移動は取得の完了を待ちます）。\n- `server: false`: サーバーでは取得せず、クライアントでだけ取得します。\n- `immediate: false`: すぐには取得せず、execute を呼んだときに取得します。\n- `pick` / `transform`: 結果の一部だけを残したり加工したりして、クライアントへ送る量を減らします。\n\n### key でデータを識別する\n\nuseFetch と useAsyncData は、**key** でデータを識別します。useFetch の key は、URL・オプション・ソースコード上の呼び出し位置から自動で作られます。useAsyncData で第1引数に処理を渡すと、呼び出し位置から key が作られます。自動の key には呼び出し位置が入るので、別のコンポーネントで同じ URL を取っても、そのままでは別のデータとして扱われます。複数の箇所で同じデータを使いたいときや、composable の中で使うときは、key を明示します。\n\n同じ key で呼んだ useAsyncData / useFetch は、`data`・`error`・`status` を共有します。別のコンポーネントで同じ key を使えば、同じデータを1回の取得で使い回せます。そのかわり、同じ key では `handler`・`deep`・`transform`・`pick`・`getCachedData`・`default` を揃える必要があり、食い違うと開発時に警告が出ます。\n\n> [!NOTE]\n> 同じ key のデータ取得が状態を共有する仕組み、`data`・`error` の既定値が `undefined` であること、`data` が `shallowRef` であること、`pending` が `status` と揃っていることは、いずれも Nuxt 4 での変更です。Nuxt 3 では既定値が `null` で、`data` は深いリアクティブでした。最後の章で詳しく扱います。\n\n## SSR と CSR: ハイドレーションと二重の取得\n\nSSR で動く Nuxt アプリでは、URL を直接開いたとき次の順に処理が進みます。\n\n1. **サーバー**で script setup を実行し、データを取得して HTML を作ります。\n2. ブラウザは HTML をすぐに表示します。\n3. **クライアント**で同じコンポーネントの script setup をもう一度実行し、HTML に Vue の動きを結び付けます（**ハイドレーション**）。\n4. その後の画面の移動は、クライアントだけで行います（CSR）。\n\nscript setup が2回動くことが、Nuxt のデータ取得を理解する鍵です。\n\n```ts bad\n// サーバーで取得し、ハイドレーションでもう一度取得する\nconst contracts = await $fetch('/api/contracts')\n```\n\n```ts good\n// サーバーで取得した結果がペイロードでクライアントへ渡り、ハイドレーションでは取得し直さない\nconst { data: contracts } = await useFetch('/api/contracts')\n```\n\n`$fetch` はただのリクエストなので、2回の実行で2回送られます。二重の取得は無駄なだけでなく、2回の結果が違えばサーバーの HTML とクライアントの描画が食い違い（ハイドレーションの不一致）、操作できるようになるまでの時間も延びます。useFetch と useAsyncData は、サーバーで取得した結果を `useNuxtApp().payload` に入れて HTML と一緒に送り、ハイドレーションではそれを使います。\n\n### サーバーとクライアントで動きを分ける\n\nサーバーにはブラウザの API（`window`・`localStorage` など）がありません。また、ハイドレーションではサーバーの HTML とクライアントの最初の描画が一致している必要があります。ブラウザでしか分からない値は、次のいずれかで扱います。\n\n- **onMounted** の中で読む: onMounted はハイドレーションのあとにクライアントだけで実行されます。\n- **ClientOnly** で囲む: `<ClientOnly>` の中身はクライアントだけで描画されます。\n- **ファイル名の接尾辞**: `Chart.client.vue` のようにするとクライアントだけで描画するコンポーネントになります。plugin の `.client` / `.server` も同じ考え方です。\n- **import.meta.client / import.meta.server**: コードの中で、いま実行しているのがクライアントかサーバーかを判定します。\n- **useFetch の server: false**: サーバーでは取得せず、クライアントでだけ取得します。\n\n```vue bad\n<script setup lang=\"ts\">\n// サーバーでの描画中に実行されると、localStorage がないのでエラーになる\nconst last = localStorage.getItem('last')\n</script>\n\n<template>\n  <p>最後に開いた契約: {{ last }}</p>\n</template>\n```\n\n```vue good\n<script setup lang=\"ts\">\nconst last = ref<string | null>(null)\nonMounted(() => {\n  last.value = localStorage.getItem('last')\n})\n</script>\n\n<template>\n  <p v-if=\"last\">最後に開いた契約: {{ last }}</p>\n</template>\n```\n\n## server routes と runtimeConfig\n\n### server routes でモック API を作る\n\nserver/api に置いたファイルは、`/api/...` の API になります。ファイル名に `.get` や `.post` を付けると、その HTTP メソッドだけを受け付けます。\n\n```ts\n// server/api/contracts.get.ts → GET /api/contracts\nexport default defineEventHandler(() => {\n  return [\n    { id: 1, title: '業務委託契約', status: '締結済み' },\n    { id: 2, title: '秘密保持契約', status: '審査中' },\n  ]\n})\n```\n\n```ts\n// server/api/contracts/[id].get.ts → GET /api/contracts/:id\nexport default defineEventHandler((event) => {\n  const id = getRouterParam(event, 'id')\n  return { id: Number(id), title: '業務委託契約', status: '締結済み' }\n})\n```\n\nページからは `useFetch('/api/contracts')` で呼べます。バックエンドの API ができる前に画面を作るときの、モック API として使えます。server のコードはブラウザに送られないので、秘密の値を使う処理を置く場所にもなります。\n\n### runtimeConfig で公開値と秘密値を分ける\n\nAPI の URL やトークンのように環境ごとに変わる値は、nuxt.config の `runtimeConfig` に定義します。\n\n```ts\n// nuxt.config.ts\nexport default defineNuxtConfig({\n  runtimeConfig: {\n    apiToken: '', // トップレベル: サーバーだけで読める秘密の値\n    public: {\n      apiBase: '', // public の中: クライアントにも送られる公開の値\n    },\n  },\n})\n```\n\n- トップレベルのキーは**サーバーだけ**で読めます。クライアントの `useRuntimeConfig()` からは `public`（と `app`）のキーしか読めません。\n- `public` の中のキーは、ページごとのペイロードに入ってクライアントへ送られます。誰でも読めるので、秘密の値は入れません。\n- 値は環境変数で上書きします。`NUXT_` で始め、キーの区切りを `_` にした大文字の名前を使います（`apiToken` は `NUXT_API_TOKEN`、`public.apiBase` は `NUXT_PUBLIC_API_BASE`）。上書きできるのは nuxt.config に定義したキーだけです。\n- server route の中では `useRuntimeConfig(event)` と event を渡すと、実行時の環境変数の値が反映されます。\n\n```vue bad\n<script setup lang=\"ts\">\n// script setup はクライアントでも動く。クライアントでは apiToken は読めず、\n// 読めたとしてもトークンがブラウザに渡ってしまう\nconst config = useRuntimeConfig()\nconst contracts = await $fetch(`${config.public.apiBase}/contracts`, {\n  headers: { Authorization: `Bearer ${config.apiToken}` },\n})\n</script>\n```\n\n```ts good\n// server/api/external-contracts.get.ts\nexport default defineEventHandler(async (event) => {\n  const config = useRuntimeConfig(event)\n  // トークンはサーバーの中だけで使い、ブラウザには結果だけを返す\n  return await $fetch(`${config.public.apiBase}/contracts`, {\n    headers: { Authorization: `Bearer ${config.apiToken}` },\n  })\n})\n```\n\n> [!CAUTION]\n> nuxt.config に書いた値（`process.env` から読んだ値を含む）は、サーバーのビルド結果に書き込まれます。秘密の値は nuxt.config では空にしておき、環境変数で渡します。また、秘密の値をテンプレートに描画したり useState に入れたりすると、クライアントへ送られてしまいます。\n\n## route middleware と plugins\n\n### route middleware で画面の移動に割り込む\n\nroute middleware は、ページへ移動する前に実行される処理です。ログインしていないユーザーをログインページへ移動させる「認証ガード」が代表的な使い方です。\n\n```ts\n// app/middleware/auth.ts\nexport default defineNuxtRouteMiddleware((to) => {\n  const user = useCurrentUser()\n  if (!user.value && to.path !== '/login') {\n    return navigateTo('/login')\n  }\n})\n```\n\n```vue\n<!-- app/pages/contracts/index.vue -->\n<script setup lang=\"ts\">\ndefinePageMeta({ middleware: 'auth' })\n</script>\n```\n\n- 何も返さなければ移動はそのまま続きます。`navigateTo` を返すとそのパスへリダイレクトし、`abortNavigation()` を返すと移動を止めます。\n- 移動先と移動元は、`useRoute()` ではなく引数の `to` と `from` で読みます。\n- 種類は3つです。ページの definePageMeta に直接書く**無名の middleware**、app/middleware に置いて名前で指定する**名前付きの middleware**、ファイル名に `.global` を付けてすべての移動で実行する**グローバルな middleware**です。グローバルなものが先に、ページで指定したものが後に実行されます。\n- SSR では、最初に開いたページの middleware がサーバーでの描画時と、クライアントでもう一度実行されます。\n\n> [!NOTE]\n> Nuxt 4 では、app/middleware の子フォルダにある index ファイルも middleware として登録されます。たとえば `middleware/auth/index.ts` は `auth` という名前になります。詳しくは最後の章で扱います。\n\n### plugins でアプリの起動時に処理を足す\n\nplugin は、Vue アプリを作るときに実行される処理です（SSR ではリクエストごとにサーバーで1回、ブラウザで1回）。app/plugins の直下に置いたファイルが自動で登録されます。ファイル名に `.client` / `.server` を付けると、クライアントだけ・サーバーだけで読み込まれます。\n\n```ts\n// app/plugins/format.ts\nexport default defineNuxtPlugin(() => {\n  return {\n    provide: {\n      yen: (value: number) => `${value.toLocaleString('ja-JP')}円`,\n    },\n  }\n})\n```\n\n`provide` で返した値は、`$` を付けた名前で使えます。\n\n```vue\n<script setup lang=\"ts\">\nconst { $yen } = useNuxtApp()\n</script>\n\n<template>\n  <p>{{ $yen(120000) }}</p>\n</template>\n```\n\nplugin は、外部ライブラリの初期化や Vue のプラグインの登録、アプリ全体のエラーの扱いなどに向いています。plugin はページの移動ごとには実行されないので、移動を見張る処理は route middleware に書きます。また、公式ドキュメントは、ヘルパーを provide で配るより composable にすることを強く勧めています。上の例の `$yen` も、app/utils に関数を置けば自動インポートで使えます。\n\n## Nuxt 3 から 4 への変更点\n\nNuxt 3 で書かれたプロジェクトを読むときに気づくべき主な違いを、公式のアップグレードガイドに沿ってまとめます。アップグレードの手順そのものは扱いません。\n\n### ディレクトリ構成\n\n既定のソースディレクトリ（srcDir）が、プロジェクトのルートから app に変わりました。pages・components・composables などは app の下に置きます。server・public・layers・modules はルート直下から解決されます。\n\n```text\nNuxt 3（既定）           Nuxt 4（既定）\npages/                   app/pages/\ncomponents/              app/components/\ncomposables/             app/composables/\napp.vue                  app/app.vue\nserver/                  server/\npublic/                  public/\n```\n\n### データ取得\n\n変更が最も集まっているのがデータ取得です。\n\n| 変更点 | Nuxt 3 | Nuxt 4 |\n| --- | --- | --- |\n| 同じ key の取得 | 呼び出しどうしの共有は保証されない | `data`・`error`・`status` を共有する。`getCachedData` は取得のたびに呼ばれる |\n| `data`・`error` の既定値 | `null` | `undefined` |\n| `data` のリアクティビティ | 深いリアクティブ | `shallowRef`（`deep` の既定値が `false`） |\n| `pending` | 独立した値 | `status` が `'pending'` のときだけ true。`immediate: false` では最初の取得まで false |\n| `refresh({ dedupe })` | `true` / `false` | `'cancel'` / `'defer'`（既定は `'cancel'`） |\n\n特に気を付けたいのは次の2つです。\n\n**null との比較が効かなくなる**: 取得前の data は `undefined` になったので、`data.value === null` や `data !== null` で読み込み済みかを判定しているコードは、意図と違う動きになります。読み込み状態は `status` で判定するのが確実です。\n\n**ネストしたプロパティの書き換えが反映されない**: data が shallowRef になったので、取得した値の中身をその場で書き換えても画面は更新されません。\n\n```ts bad\nconst { data } = await useFetch('/api/contracts/1')\n// Nuxt 4 では data は shallowRef なので、画面は更新されない\ndata.value.status = '審査中'\n```\n\n```ts good\nconst { data } = await useFetch('/api/contracts/1')\n// 値ごと置き換えれば shallowRef でも検知される\ndata.value = { ...data.value, status: '審査中' }\n```\n\n中身を直接書き換える必要がある場合だけ、`useFetch(url, { deep: true })` のように deep を指定します。\n\n### ルートのメタ情報\n\n`definePageMeta` で指定した `name` や `path` などは、`route.meta` には入らず、ルートオブジェクトにだけ載るようになりました。`route.meta.name` を読んでいるコードは `route.name` に直します。\n\n### middleware の index ファイル\n\napp/middleware の子フォルダにある index ファイルが、middleware として登録されるようになりました。`middleware/auth/index.ts` は `auth` という名前になります。Nuxt 3 のプロジェクトで middleware のフォルダに index ファイルを置いている場合は、意図せず middleware として動き出さないか確かめます。\n\n### 変わらないもの\n\nファイルベースルーティング（`[id].vue` と `useRoute().params`）、`NuxtLink`、`useState`、server routes、runtimeConfig の公開範囲、route middleware と plugins の基本的な書き方は、Nuxt 3 と同じです。Nuxt 3 のプロジェクトを読むときは、ディレクトリの場所とデータ取得まわりの違いを意識すれば、ほとんどのコードをそのまま理解できます。\n\n## まとめ\n\n- Nuxt 4 は app（アプリ側）と server（サーバー側）に分かれる。app/components・composables・utils は自動インポートされ、Nuxt の composable は script setup・plugin・middleware の中で呼ぶ。\n- app/pages のファイルがルートになる。動的なパラメータは `[id].vue` と `useRoute().params`、移動は NuxtLink。\n- アプリ全体の状態は useState で共有する。モジュールのトップレベルに ref を置くと、サーバーでリクエストをまたいで共有されてしまう。\n- ページの表示に必要なデータは useFetch / useAsyncData で取る。script setup はサーバーとクライアントで2回動くので、$fetch を直接書くと二重に取得する。同じ key の取得は状態を共有する。\n- ブラウザでしか分からない値は onMounted や ClientOnly で扱い、ハイドレーションの不一致を避ける。\n- 秘密の値は runtimeConfig のトップレベルに定義して server のコードだけで読み、環境変数で渡す。public の値はクライアントに送られる。\n- 認証ガードのような移動の制御は route middleware、起動時の初期化は plugin に書く。\n- Nuxt 3 からの主な違いは、app ディレクトリと、データ取得（key の共有、`undefined` の既定値、shallowRef の data、status と揃った pending）。\n\n## 自分の Nuxt 4 プロジェクトで確かめる3点\n\nこのレッスンでは新しいアプリは作りません。Nuxt 4 のプロジェクトを1つ用意し（手元になければ公式ドキュメントのインストール手順で作ります）、次の3点を確かめてください。コードはこのリポジトリではなく、自分の作業用リポジトリに置きます。\n\n1. **useState と ref の違い**: 同じキーの useState を2つのコンポーネントで使ったときと、コンポーネントごとに ref を作ったときで、片方を書き換えたときにもう片方がどうなるかを比べます。\n2. **useFetch の key と共有**: 同じ URL を useFetch で取る2つのコンポーネントを同じページに置き、key を指定しない場合と、両方に `key: 'contracts'` を指定した場合を比べます。別のページから NuxtLink でそのページへ移動したときと、片方の refresh を押したときに、開発者ツールのネットワークタブでリクエストが何回送られるかと、もう片方の表示がどうなるかを確かめます。\n3. **runtimeConfig の公開範囲**: トップレベルと public にそれぞれ値を定義し、ページの script setup と server route の両方で `useRuntimeConfig()` を読んで、どちらの値がどこで読めるかと、ページのソースにどちらの値が含まれるかを確かめます。\n",
     },
     {
       domain: 'frontend',
@@ -899,6 +1053,141 @@ export const bundledContent = {
       answerIndex: 3,
       explanation:
         'パスワードは「元に戻せない」ことと、「総当たりが遅い」ことが重要です。Argon2 や bcrypt はソルトを使い、コスト設定で計算を意図的に重くできるので、DB が漏えいしても総当たりの試行コストを高くできます。暗号化は復号できる以上、鍵が漏れると全て読まれます。SHA-256 などの高速なハッシュは、GPU による大量の試行に弱く、ソルトやコストの設計も別途必要です。平文保存は漏えい時の被害が最大になります。',
+    },
+    {
+      id: 'frontend-nuxt-01-q1',
+      type: 'mcq',
+      prompt:
+        'Nuxt 4 の既定のディレクトリ構成で、契約の一覧ページ、契約の検索条件をまとめた composable、契約の一覧を返すモック API の3つのファイルを置く場所の組み合わせとして正しいものはどれですか？',
+      choices: [
+        'ページは pages/contracts/index.vue、composable は composables/useContractFilter.ts、API は server/api/contracts.get.ts。Nuxt 4 でもプロジェクトのルート直下に並べるのが既定',
+        'ページは app/pages/contracts/index.vue、composable は app/composables/useContractFilter.ts、API は server/api/contracts.get.ts（server はプロジェクトのルート直下）',
+        'ページは app/pages/contracts/index.vue、composable は app/composables/useContractFilter.ts、API は app/server/api/contracts.get.ts。Nuxt 4 ではすべてを app の中に入れる',
+        'ページは app/pages/contracts/index.vue、API は server/api/contracts.get.ts。composable はどこに置いても自動インポートされないので、置き場所を決めずに各ページで import 文を書く',
+      ],
+      answerIndex: 1,
+      explanation:
+        'Nuxt 4 では既定のソースディレクトリ（srcDir）が app になり、pages・components・composables・utils・layouts・middleware・plugins は app の下に置きます。一方で server・public・layers・modules はプロジェクトのルート直下から解決されるので、モック API は server/api/contracts.get.ts に置きます。ルート直下に pages や composables を並べるのは Nuxt 3 の既定の構成です。server を app の中に入れるのは誤りで、app はブラウザでも動くアプリ側のコード、server はサーバーだけで動くコードと分かれています。app/composables のファイルは自動インポートされるので、各ページで import 文を書く必要はありません。',
+    },
+    {
+      id: 'frontend-nuxt-01-q2',
+      type: 'mcq',
+      prompt:
+        '契約の詳細ページを /contracts/123 のような URL で表示し、一覧の各行から詳細へ移動させたいと考えています。Nuxt のファイルベースルーティングに沿った作り方として正しいものはどれですか？',
+      choices: [
+        'app/pages/contracts/id.vue を作り、nuxt.config の routes に /contracts/:id を登録する。一覧からは `<a href>` で移動する',
+        'app/router.ts に vue-router のルート定義を書き、`router.push` だけで画面を移動する。Nuxt ではページのファイルからルートは作られない',
+        'app/pages/contracts/[id].vue を作り、ページの中で useRoute() の params.id から契約 ID を読む。一覧からは NuxtLink で移動する',
+        'app/pages/contracts/[id].vue を作り、契約 ID はページの props として受け取る。NuxtLink はプリフェッチ専用で画面は移動しないので、移動には `<a href>` を使う',
+      ],
+      answerIndex: 2,
+      explanation:
+        'Nuxt では app/pages の Vue ファイルがそのままルートになり、角括弧で囲んだファイル名 [id].vue が動的なパラメータ :id になります。パラメータは useRoute() の params.id で読みます。画面の移動には NuxtLink を使います。NuxtLink は a 要素として描画され、ハイドレーション後は JavaScript で画面を切り替え、表示範囲に入ったリンク先を先読みします。ファイル名を id.vue にすると /contracts/id という固定の URL になり、ルートを手で登録する仕組みも不要です。Nuxt のルーティングは vue-router を土台にしていますが、ルート定義はページのファイルから自動で作られます。パラメータが props で自動的に渡されることはなく、`<a href>` で移動するとページ全体が読み込み直されます。',
+    },
+    {
+      id: 'frontend-nuxt-01-q3',
+      type: 'mcq',
+      prompt:
+        'ログイン中のユーザー名を、ヘッダーとマイページの両方で同じ値として使いたいと考えています。SSR で動く Nuxt アプリの状態の持ち方として適切なものはどれですか？',
+      choices: [
+        "composables/useCurrentUser.ts の関数の外（モジュールのトップレベル）に `const name = ref('')` を置き、関数はその ref を返す。どのコンポーネントからも同じ ref が返るので最も簡単",
+        "ヘッダーとマイページのそれぞれで `const name = ref('')` を作る。Nuxt の自動インポートで同じ名前の ref は1つにまとめられる",
+        "composable の中で `useState('current-user-name', () => '')` を返す。同じキーの状態はアプリの中で共有され、サーバーで設定した値はクライアントへ引き継がれる",
+        'useState にユーザーを表すクラスのインスタンス（メソッドを持つオブジェクト）をそのまま入れる。useState は ref の代わりなので、どんな値でも入れられる',
+      ],
+      answerIndex: 2,
+      explanation:
+        'useState は SSR に対応した ref の代わりで、同じキーで呼んだ箇所が同じ状態を共有します。サーバーで設定した値は HTML と一緒に送られ、クライアントのハイドレーションで引き継がれます。モジュールのトップレベルに ref を置くと、サーバーではその状態がすべてのリクエストで共有され、別のユーザーのデータが混ざったりメモリリークの原因になったりします。公式ドキュメントも、script setup や setup の外で ref を定義しないよう注意しています。コンポーネントごとに ref を作ると別々の状態になり、自動インポートが同じ名前の ref をまとめることもありません。useState の値はクライアントへ送るためにシリアライズされるので、クラスや関数、シンボルのようにシリアライズできない値は入れません。',
+    },
+    {
+      id: 'frontend-nuxt-01-q4',
+      type: 'mcq',
+      prompt:
+        "SSR で動く Nuxt 4 のページの script setup に `const contracts = await $fetch('/api/contracts')` と書き、取得した契約をテンプレートで表示しています。このページを URL を直接開いて表示したとき、何が起きますか？",
+      choices: [
+        'サーバーで HTML を作るときに一度取得し、クライアントのハイドレーションでもう一度同じリクエストを送る',
+        '$fetch はブラウザでしか動かないので、サーバーでの描画ではエラーになる',
+        '$fetch の結果は Nuxt が自動でペイロードに入れるので、サーバーで一度取得するだけで済む。useFetch との違いは書き方だけ',
+        'script setup の await はサーバーでだけ実行されるので、クライアントでは contracts が空になり、画面から一覧が消える',
+      ],
+      answerIndex: 0,
+      explanation:
+        'script setup のコードはサーバーでの描画とクライアントのハイドレーションの両方で実行されます。$fetch はただのリクエストで、結果をペイロードに入れる仕組みを持たないため、サーバーで取得したあとクライアントでも同じリクエストが送られます。二重の取得は無駄なだけでなく、ハイドレーションの不一致や操作できるまでの遅れの原因にもなります。useFetch（や useAsyncData）はサーバーで取得した結果を useNuxtApp().payload に入れてクライアントへ送るので、ハイドレーションで取得し直しません。$fetch はサーバーでもクライアントでも動きます。script setup の await はクライアントでも実行され、一覧が消えるわけではありません。$fetch は、ボタンを押したときの保存のように、ユーザーの操作をきっかけにクライアントで送るリクエストに使います。',
+    },
+    {
+      id: 'frontend-nuxt-01-q5',
+      type: 'mcq',
+      prompt:
+        'ページのテンプレートで、ブラウザの localStorage に保存した「最後に開いた契約」の名前を表示しようとしたところ、SSR で開いたときに警告やエラーが出ました。原因と対処として最も適切なものはどれですか？',
+      choices: [
+        "localStorage は useState に入れれば SSR でも読めるので、`useState('last', () => localStorage.getItem('last'))` と書き換える",
+        'サーバーには localStorage がなく、HTML とクライアントの描画も食い違う。onMounted の中で読むか、ClientOnly で囲む',
+        'ハイドレーションの不一致は開発時だけの警告で本番では起きないので、気にせずそのままにしておく',
+        'nuxt.config で ssr を true にすると、サーバーでもブラウザの API が使えるようになる',
+      ],
+      answerIndex: 1,
+      explanation:
+        'サーバーにはブラウザの API（window や localStorage）がないので、サーバーでの描画中に読むとエラーになります。仮にクライアントだけで値を読めても、サーバーが作った HTML とクライアントの最初の描画結果が食い違い、ハイドレーションの不一致になります。ブラウザでしか分からない値は、ハイドレーションのあとに動く onMounted の中で読んで ref に入れるか、ClientOnly コンポーネントで囲んでクライアントだけで描画します。useState の初期化関数もサーバーで実行されるので、localStorage を読むとサーバーでエラーになります。不一致は本番でも起き、画面のちらつきや表示のずれにつながります。ssr を true にするのは SSR の既定の設定で、サーバーにブラウザの API を用意するものではありません。',
+    },
+    {
+      id: 'frontend-nuxt-01-q6',
+      type: 'mcq',
+      prompt:
+        "外部の契約 API を呼ぶための秘密のトークンと、画面に表示しても問題ない API のベース URL を、nuxt.config で `runtimeConfig: { apiToken: '', public: { apiBase: '' } }` と定義しました。トークンを使って外部 API を呼ぶコードの置き場所と読み方として適切なものはどれですか？",
+      choices: [
+        'ページの script setup で useRuntimeConfig().apiToken を読み、$fetch のヘッダーに付けて外部 API を直接呼ぶ。runtimeConfig の値はサーバーでしか読めないので安全',
+        'トークンも public に移し、どのページからでも useRuntimeConfig().public.apiToken で読めるようにする。public の値は暗号化されてクライアントに送られる',
+        'トークンを useState に入れてクライアントへ渡し、ページから外部 API を呼ぶ。useState の値は HTML に含まれない',
+        'server route で useRuntimeConfig(event).apiToken を読んで外部 API を呼び、ページは useFetch でその server route を呼ぶ',
+      ],
+      answerIndex: 3,
+      explanation:
+        'runtimeConfig のトップレベルのキーはサーバーだけで読める秘密の値、public の中のキーはクライアントにも送られる公開の値です。秘密のトークンは server route のようにサーバーだけで動くコードで読み、ページはその server route を呼ぶようにすれば、トークンがブラウザに渡りません。server route では useRuntimeConfig(event) と event を渡すと、実行時の環境変数の値が反映されます。値は nuxt.config に書かず、NUXT_ で始まる環境変数（apiToken なら NUXT_API_TOKEN）で渡します。ページの script setup はクライアントでも動き、クライアントの useRuntimeConfig() からは public（と app）のキーしか読めないので、トークンは undefined になります。public の値はページのペイロードに平文で入り、誰でも読めます。useState の値もクライアントへ送られるため、公式ドキュメントは秘密の値を useState に渡さないよう注意しています。',
+    },
+    {
+      id: 'frontend-nuxt-01-q7',
+      type: 'mcq',
+      prompt:
+        'ログインしていないユーザーが契約の管理画面を開いたら、ログインページへ移動させたいと考えています。route middleware を使う実装として正しいものはどれですか？',
+      choices: [
+        "app/middleware/auth.ts で未ログインなら `navigateTo('/login')` を返し、管理画面のページで `definePageMeta({ middleware: 'auth' })` と指定する",
+        'app/plugins/auth.ts に defineNuxtPlugin を書き、その中で未ログインかどうかを確かめて location.href でログインページへ移動させる。plugin はページを移動するたびに実行される',
+        'app/middleware/auth.ts の中で useRoute() を呼んで移動先を調べ、未ログインなら false を返す。false を返すと、Nuxt がログインページへ自動でリダイレクトする',
+        'route middleware はクライアントでの画面の移動でだけ実行されるので、URL を直接開いたときのために、同じ判定を各ページの onMounted にも書いておく',
+      ],
+      answerIndex: 0,
+      explanation:
+        '名前付きの route middleware は app/middleware に置き、defineNuxtRouteMiddleware で定義します。何も返さなければ移動はそのまま続き、navigateTo を返すとそのパスへリダイレクトし、abortNavigation を返すと移動を止めます。ページ側では definePageMeta の middleware に名前を指定します。移動先や移動元は useRoute() ではなく、引数の to と from で読みます。false は Nuxt が案内している戻り値ではなく、返してもログインページへは移動しません。移動を止めるなら abortNavigation、リダイレクトするなら navigateTo を返します。SSR では、最初に開いたページの middleware がサーバーでの描画時とクライアントの両方で実行されるので、onMounted に同じ判定を重ねて書く必要はありません。plugin は Vue アプリを作るときに実行され（SSR ではリクエストごとにサーバーで1回、ブラウザで1回）、ページの移動ごとには実行されないので、移動を見張る用途には向きません。',
+    },
+    {
+      id: 'frontend-nuxt-01-q8',
+      type: 'mcq',
+      prompt:
+        "Nuxt 4 のページで `const { data } = await useFetch('/api/contracts/1')` と書き、ボタンを押したら `data.value.status = '審査中'` と書き換えるようにしました。画面のステータス表示はどうなりますか？（useFetch のオプションは既定のままとします）",
+      choices: [
+        'すぐに「審査中」に変わる。data は ref なので、ネストしたプロパティを書き換えても Vue が変化を検知して画面を更新する',
+        '書き換えた瞬間に useFetch が値の変化を検知して API を呼び直し、サーバーの値で上書きされる',
+        'data は読み取り専用の ref として返されるので、代入した時点でエラーになる',
+        '表示は変わらない。Nuxt 4 の data は既定で shallowRef なので、ネストしたプロパティをその場で書き換えても検知されない',
+      ],
+      answerIndex: 3,
+      explanation:
+        'Nuxt 4 では、useFetch と useAsyncData の data が既定で shallowRef になりました（deep オプションの既定値が false）。shallowRef は .value の置き換えだけを検知するので、data.value.status のようにネストしたプロパティをその場で書き換えても画面は更新されません。スプレッド構文で作った新しいオブジェクトを data.value に代入して値ごと置き換えるか、深く追跡する必要があるときだけ deep オプションに true を指定します。Nuxt 3 では data が深いリアクティブだったため、同じコードで表示が変わっていました。プロパティの書き換えで API が呼び直されることはなく、呼び直すには refresh を使います。data は読み取り専用ではないので、代入でエラーにはなりません。',
+    },
+    {
+      id: 'frontend-nuxt-01-q9',
+      type: 'mcq',
+      prompt:
+        'Nuxt 3 で書かれたプロジェクトを Nuxt 4 に上げます。次のうち、書き換えないと意図と違う動きになるおそれがあるコードはどれですか？',
+      choices: [
+        '契約の詳細ページ [id].vue で、useRoute().params.id から契約 ID を読んでいるコード',
+        'useFetch の結果に対して `v-if="data !== null"` で「読み込み済み」を判定し、契約の詳細を表示しているコード',
+        "composable の中で `useState('current-user-name', () => '')` を返しているコード",
+        '一覧の各行から NuxtLink で詳細ページへ移動しているコード',
+      ],
+      answerIndex: 1,
+      explanation:
+        'Nuxt 4 では、useFetch と useAsyncData の data と error の既定値が null から undefined に変わりました。そのため、取得が終わっていないとき（lazy を true にした場合や、server を false にした場合）や取得に失敗したとき、data は undefined のままで、`data !== null` は true になり、値のない詳細を表示しようとしてしまいます。`data.value === null` のように null と比べている箇所は見直し、status を見て判定するのが確実です。ファイル名の動的ルートと useRoute().params、useState、NuxtLink の基本的な使い方は Nuxt 4 でも変わりません。ほかにも、同じキーのデータ取得が状態を共有するようになったこと、data が shallowRef になったこと、pending が status と揃ったことなど、データ取得まわりに変更が集まっています。',
     },
     {
       id: 'frontend-react-01-q1',

@@ -14,8 +14,8 @@
       "lines": 11
     },
     "apps/api/src/content-estimates.ts": {
-      "sha256": "9b629e45e3fa0abf484ce9b2af2d1e94f1c42e03cabc7a7308c957d963f57cff",
-      "lines": 11
+      "sha256": "452b35b65e511fd6b53986aa2c6c7f65c653fdadde0b9039adbcf2d1e40efd2d",
+      "lines": 12
     },
     "apps/api/src/content-sync.ts": {
       "sha256": "56a2e0a25cdb86dec1b4f927ae17e861cabed4737cc113030af41d9d1b3168b8",
