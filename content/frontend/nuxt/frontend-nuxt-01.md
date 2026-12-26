@@ -136,7 +136,8 @@ app/components・app/composables・app/utils に置いたものは**自動イン
 ```vue
 <script setup lang="ts">
 // import 文がなくても ref・computed・useFetch・自作の useContractFilter が使える
-const { data: contracts } = await useFetch('/api/contracts')
+// default で取得前や失敗時も空の配列にしておくと、Contract[] を受け取る composable に渡せる
+const { data: contracts } = await useFetch<Contract[]>('/api/contracts', { default: () => [] })
 const { keyword, filtered } = useContractFilter(contracts)
 </script>
 ```
