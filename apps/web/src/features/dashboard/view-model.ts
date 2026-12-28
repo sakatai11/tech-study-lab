@@ -11,7 +11,6 @@ export type DashboardStaticViewModel = {
   continueEstimatedMinutes?: number
   continueQuestionCount?: number
   learnHref?: string
-  quizHref?: string
 }
 
 /** ダッシュボードの due card / navigation badge が受け取る表示契約。 */

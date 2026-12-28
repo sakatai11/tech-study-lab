@@ -13,10 +13,6 @@ vi.mock('@/features/dashboard/client/components/streak-badge', () => ({
   StreakBadge: () => null,
 }))
 
-vi.mock('@/features/dashboard/server/load-dashboard', () => ({
-  loadDashboardStatic: () => ({ quizHref: undefined }),
-}))
-
 vi.mock('@/features/lesson/server/load-catalog', () => ({
   loadLessonCatalog: () => ({
     domains: [

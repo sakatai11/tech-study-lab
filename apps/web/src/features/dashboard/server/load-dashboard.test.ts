@@ -38,10 +38,9 @@ describe('loadDashboardStatic', () => {
   })
 
   it('uses /home when no bundled lesson is available', () => {
-    expect(loadDashboardStatic()).toEqual({
+    expect(loadDashboardStatic()).toStrictEqual({
       continueHref: '/home',
       learnHref: undefined,
-      quizHref: undefined,
     })
   })
 
@@ -72,13 +71,12 @@ describe('loadDashboardStatic', () => {
           },
     )
 
-    expect(loadDashboardStatic()).toEqual({
+    expect(loadDashboardStatic()).toStrictEqual({
       continueHref: '/learn/frontend/vue/frontend-vue-02',
       continueTitle: 'Vue の基本',
       continueEstimatedMinutes: 18,
       continueQuestionCount: 1,
       learnHref: '/learn/frontend/vue/frontend-vue-02',
-      quizHref: '/quiz/frontend-vue-02',
     })
   })
 
@@ -109,7 +107,6 @@ describe('loadDashboardStatic', () => {
       continueHref: '/learn/security/xss/security-xss-01',
       continueTitle: 'XSSを防ぐ安全な画面表示',
       learnHref: '/learn/security/xss/security-xss-01',
-      quizHref: '/quiz/security-xss-01',
     })
   })
 
@@ -124,7 +121,7 @@ describe('loadDashboardStatic', () => {
       { domain: 'security', topic: 'xss', order: 0 },
     ])
 
-    expect(loadDashboardStatic().quizHref).toBe('/quiz/frontend-react-01')
+    expect(loadDashboardStatic().learnHref).toBe('/learn/frontend/react/frontend-react-01')
   })
 })
 

@@ -19,7 +19,7 @@ describe('content query API', () => {
     const lesson = getLessonContent('security-xss-01')
 
     expect(lesson?.body).toContain('# XSSを防ぐ安全な画面表示')
-    expect(lesson?.questions).toHaveLength(3)
+    expect(lesson?.questions).toHaveLength(7)
   })
 
   it('returns lessons for one domain and topic in lesson ID order', () => {

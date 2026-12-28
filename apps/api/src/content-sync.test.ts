@@ -68,7 +68,7 @@ questions:
 }
 
 describe('createContentSyncPayload [ADR-0006]', () => {
-  it('extracts the three current XSS questions', () => {
+  it('extracts all current XSS questions', () => {
     expect(createContentSyncPayload(xssContentFiles(), FIXED_USER_ID)).toEqual({
       userId: FIXED_USER_ID,
       questions: [
@@ -89,6 +89,34 @@ describe('createContentSyncPayload [ADR-0006]', () => {
         {
           questionId: 'security-xss-01-q3',
           answerIndex: 2,
+          domain: 'security',
+          topic: 'xss',
+          lessonId: 'security-xss-01',
+        },
+        {
+          questionId: 'security-xss-01-q4',
+          answerIndex: 1,
+          domain: 'security',
+          topic: 'xss',
+          lessonId: 'security-xss-01',
+        },
+        {
+          questionId: 'security-xss-01-q5',
+          answerIndex: 3,
+          domain: 'security',
+          topic: 'xss',
+          lessonId: 'security-xss-01',
+        },
+        {
+          questionId: 'security-xss-01-q6',
+          answerIndex: 0,
+          domain: 'security',
+          topic: 'xss',
+          lessonId: 'security-xss-01',
+        },
+        {
+          questionId: 'security-xss-01-q7',
+          answerIndex: 1,
           domain: 'security',
           topic: 'xss',
           lessonId: 'security-xss-01',

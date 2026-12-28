@@ -38,14 +38,13 @@ function findNewestLesson() {
 export function loadDashboardStatic(): DashboardStaticViewModel {
   const lesson = findNewestLesson()
   if (!lesson) {
-    return { continueHref: '/home', learnHref: undefined, quizHref: undefined }
+    return { continueHref: '/home', learnHref: undefined }
   }
 
   const learnHref = `/learn/${lesson.domain}/${lesson.topic}/${lesson.lessonId}`
   return {
     continueHref: learnHref,
     learnHref,
-    quizHref: `/quiz/${lesson.lessonId}`,
     continueTitle: lesson.title,
     continueEstimatedMinutes: lesson.estimatedMinutes,
     continueQuestionCount: lesson.questions.length,

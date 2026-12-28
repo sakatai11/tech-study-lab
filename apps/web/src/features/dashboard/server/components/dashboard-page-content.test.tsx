@@ -29,7 +29,6 @@ describe('DashboardPageContent', () => {
     loadDashboardStatic.mockReturnValue({
       continueHref: '/learn/security/xss/preventing-xss',
       learnHref: '/learn/security/xss/preventing-xss',
-      quizHref: '/quiz/preventing-xss',
     })
 
     render(<DashboardPageContent />)
@@ -51,7 +50,6 @@ describe('DashboardPageContent', () => {
     loadDashboardStatic.mockReturnValue({
       continueHref: '/home',
       learnHref: undefined,
-      quizHref: undefined,
     })
 
     render(<DashboardPageContent />)
