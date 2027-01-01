@@ -2,6 +2,7 @@
 export const estimatedMinutesByLesson = {
   'backend-auth-01': 18,
   'frontend-nuxt-01': 35,
+  'frontend-nuxt-02': 40,
   'frontend-react-01': 18,
   'frontend-vue-01': 20,
   'frontend-vue-02': 25,

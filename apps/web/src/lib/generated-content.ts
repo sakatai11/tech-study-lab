@@ -16,7 +16,7 @@ export const bundledContent = {
       title: 'Nuxt 4 の基礎',
       order: 2,
       relativePath: 'frontend/nuxt/index.md',
-      body: '\nVue 3 の上に SSR やルーティング、データ取得の仕組みを載せたフレームワーク Nuxt を、現在の安定版である Nuxt 4 を前提に学びます。自動インポートとディレクトリ規約、ファイルベースルーティング、`useState` による状態の共有、`useFetch`・`useAsyncData` によるデータ取得と SSR の関係、server routes と runtimeConfig、route middleware と plugins を整理し、既存の Nuxt 3 のプロジェクトを読むときに気づくべき変更点もあわせて身につけましょう。\n',
+      body: '\nVue 3 の上に SSR やルーティング、データ取得の仕組みを載せたフレームワーク Nuxt を、現在の安定版である Nuxt 4 を前提に学びます。自動インポートとディレクトリ規約、ファイルベースルーティング、`useState` による状態の共有、`useFetch`・`useAsyncData` によるデータ取得と SSR の関係、server routes と runtimeConfig、route middleware と plugins を整理し、既存の Nuxt 3 のプロジェクトを読むときに気づくべき変更点もあわせて身につけましょう。続くレッスンでは、Pinia による状態管理と `useFetch` との分担、Vitest・Vue Test Utils・`@nuxt/test-utils` によるコンポーネントのテスト、Storybook でのコンポーネントの確認までを扱います。\n',
     },
     {
       topic: 'react',
@@ -315,6 +315,153 @@ export const bundledContent = {
       ],
       relativePath: 'frontend/nuxt/frontend-nuxt-01.md',
       body: "\n# Nuxt 4 の基本機能とデータ取得\n\nNuxt は、Vue 3 の上にルーティング、サーバーサイドレンダリング（SSR）、データ取得、サーバー側の API などをまとめて載せたフレームワークです。React に対する Next.js に近い立場にあります。このレッスンでは、Vue 3 のリアクティビティとコンポーネント設計（フロントエンド領域の Vue 3 のレッスン）を前提に、Nuxt に固有の機能を一通り整理します。\n\n扱うのは現在の安定版の Nuxt 4 です。Nuxt 3 は 2026年7月31日にサポートが終了しましたが、Nuxt 3 で書かれたプロジェクトを読む場面はまだ多くあります。そのため、各章で Nuxt 3 と違う箇所には注記を入れ、最後の章で変更点をまとめます。\n\n> [!NOTE]\n> Vue 3 の最初のレッスンの課題では、既存のプロジェクトを読み書きする練習として、あえて Nuxt 3 でプロジェクトを作りました。このレッスンの内容は Nuxt 4 を前提にしているので、手元のプロジェクトと違う箇所は「Nuxt 3 から 4 への変更点」の章で確かめてください。\n\n## Nuxt が用意するもの: 自動インポートとディレクトリ規約\n\nNuxt は、決まったディレクトリにファイルを置くだけで機能が有効になる「規約」で動きます。Nuxt 4 の既定の構成は次のとおりです。\n\n```text\nmy-app/\n├── app/                 # アプリ側（ブラウザでも動く）のコード\n│   ├── app.vue\n│   ├── pages/           # ファイルがそのままルートになる\n│   ├── components/      # コンポーネント（自動インポート）\n│   ├── composables/     # composable（自動インポート）\n│   ├── utils/           # ヘルパー関数（自動インポート）\n│   ├── layouts/\n│   ├── middleware/      # route middleware\n│   └── plugins/         # plugin\n├── server/              # サーバーだけで動くコード\n│   ├── api/             # server routes（/api/...）\n│   └── utils/           # サーバー用のヘルパー（server の中で自動インポート）\n├── public/              # そのまま配信する静的ファイル\n└── nuxt.config.ts\n```\n\n大きな分かれ目は、**app はアプリ側、server はサーバー側**ということです。app のコードは SSR ではサーバーでも動きますが、最終的にはブラウザに送られます。server のコードはサーバーだけで動き、ブラウザには送られません。\n\napp/components・app/composables・app/utils に置いたものは**自動インポート**されます。Vue の `ref`・`computed`・ライフサイクルフックや、Nuxt の `useFetch`・`useState` なども同じく自動インポートされるので、import 文を書かずに使えます。\n\n```vue\n<script setup lang=\"ts\">\n// import 文がなくても ref・computed・useFetch・自作の useContractFilter が使える\n// default で取得前や失敗時も空の配列にしておくと、Contract[] を受け取る composable に渡せる\nconst { data: contracts } = await useFetch<Contract[]>('/api/contracts', { default: () => [] })\nconst { keyword, filtered } = useContractFilter(contracts)\n</script>\n```\n\nimport を明示したいときは `#imports` から読み込めます。\n\nNuxt の composable（`useFetch` や `useState` など）は、Nuxt のアプリの文脈が必要です。そのため、script setup・plugin・route middleware の中で呼びます。イベントハンドラやタイマーの中など、それ以外の場所で呼ぶと「Nuxt instance is unavailable」というエラーになることがあります。\n\n> [!NOTE]\n> Nuxt 3 ではプロジェクトのルート直下に pages・components・composables を並べるのが既定でした。Nuxt 4 では既定のソースディレクトリ（srcDir）が app になり、server や public はルート直下に残ります。詳しくは最後の章で扱います。\n\n## ファイルベースルーティング\n\napp/pages の中の Vue ファイルが、そのまま URL（ルート）になります。ルートの定義を手で書く必要はありません。土台には vue-router が使われています。\n\n| ファイル | URL |\n| --- | --- |\n| `app/pages/index.vue` | `/` |\n| `app/pages/contracts/index.vue` | `/contracts` |\n| `app/pages/contracts/[id].vue` | `/contracts/:id`（例 `/contracts/123`） |\n\n角括弧で囲んだファイル名は動的なパラメータになります。パラメータは `useRoute()` で読みます。\n\n```vue\n<!-- app/pages/contracts/[id].vue -->\n<script setup lang=\"ts\">\nconst route = useRoute()\n// /contracts/123 を開くと route.params.id は '123'\nconst { data: contract } = await useFetch(() => `/api/contracts/${route.params.id}`)\n</script>\n\n<template>\n  <h1>{{ contract?.title }}</h1>\n  <NuxtLink to=\"/contracts\">一覧へ戻る</NuxtLink>\n</template>\n```\n\nページ間の移動には `NuxtLink` を使います。NuxtLink は a 要素として描画され、ハイドレーションのあとは JavaScript で画面を切り替えます。表示範囲に入ったリンク先は先読み（プリフェッチ）されます。`<a href>` で移動すると、アプリ全体を読み込み直すことになります。\n\nページの設定は `definePageMeta` に書きます。`validate` で false を返すと 404 になるので、パラメータの形式を確かめるのに使えます。\n\n```ts\ndefinePageMeta({\n  validate: (route) => /^\\d+$/.test(String(route.params.id)),\n})\n```\n\n> [!NOTE]\n> Nuxt 4 では、`definePageMeta` で指定した `name` や `path` は `route.meta` には入らず、ルートオブジェクト（`route.name` など）にだけ載ります。Nuxt 3 のコードで `route.meta.name` を読んでいる箇所は見直しが必要です。詳しくは最後の章で扱います。\n\n## useState でアプリ全体の状態を共有する\n\nVue 3 のコンポーネント設計のレッスンでは、composable は呼び出すたびに新しい ref を作るので、コンポーネントごとに状態が別々になることを確かめました。また、関数の外（モジュールのトップレベル）に ref を置けば共有できるものの、SSR では問題になると触れました。\n\nSSR では、サーバーのプロセスが多くのリクエストをまとめて処理します。モジュールのトップレベルの ref は、サーバーではすべてのリクエストで1つのものが共有されるので、あるユーザーの状態が別のユーザーのページに混ざったり、メモリリークになったりします。\n\n```ts bad\n// app/composables/useCurrentUser.ts\n// サーバーではすべてのリクエストでこの ref が共有される\nconst name = ref('')\n\nexport const useCurrentUser = () => name\n```\n\nNuxt では、この用途に `useState` を使います。useState は SSR に対応した ref の代わりで、同じキーで呼んだ箇所が同じ状態を共有します。状態はリクエストごとに作られ、サーバーで設定した値は HTML と一緒に送られて、クライアントのハイドレーションで引き継がれます。\n\n```ts good\n// app/composables/useCurrentUser.ts\nexport const useCurrentUser = () => useState<string>('current-user-name', () => '')\n```\n\n- 第1引数のキーで状態を識別します。同じキーなら、どのコンポーネントから呼んでも同じ状態です。\n- 第2引数は初期値を返す関数です。共有の定数を返さず、呼ばれるたびに新しい値を返します。\n- 値はクライアントへ送るためにシリアライズされます。クラス、関数、シンボルのようにシリアライズできない値は入れません。\n- useState は composable で包んで使うと、キーの書き間違いを防げて型も付けやすくなります。\n\n> [!WARNING]\n> script setup や setup の外で `const state = ref()` を定義しないでください。Nuxt の公式ドキュメントも、サーバーでリクエストをまたいで状態が共有され、メモリリークの原因になると注意しています。\n\nuseState は、ログイン中のユーザー名や画面のテーマのような、小さく単純な共有の状態に向いています。状態を変える処理（アクション）が増えたり、状態の数が多くなったりしたら、Vue の公式の推奨である Pinia のような状態管理ライブラリを使います。Pinia の詳細は後続のレッスンで扱います。\n\n## データ取得: useFetch・useAsyncData と $fetch\n\nNuxt のデータ取得には3つの道具があります。\n\n| 道具 | 役割 | 主な使いどころ |\n| --- | --- | --- |\n| `$fetch` | ただの HTTP リクエスト（ofetch） | ボタンを押したときの保存など、ユーザーの操作をきっかけにした通信 |\n| `useFetch` | URL を渡して取得する。SSR に対応 | ページの表示に必要なデータを script setup で取る |\n| `useAsyncData` | 任意の非同期処理を包む。SSR に対応 | 複数の API をまとめて呼ぶ、独自のクライアントを使うなど |\n\n`useFetch(url)` は、おおむね `useAsyncData(key, () => $fetch(url))` と同じです。どちらも次のような値を返します。\n\n```vue\n<script setup lang=\"ts\">\nconst keyword = ref('')\n\nconst { data, status, error, refresh } = await useFetch('/api/contracts', {\n  query: { keyword }, // リアクティブな値を渡すと、変わるたびに取得し直す\n})\n</script>\n\n<template>\n  <p v-if=\"status === 'pending'\">読み込み中…</p>\n  <p v-else-if=\"error\">取得に失敗しました</p>\n  <ul v-else>\n    <li v-for=\"c in data\" :key=\"c.id\">{{ c.title }}</li>\n  </ul>\n  <button @click=\"refresh()\">再読み込み</button>\n</template>\n```\n\n- **data**: 取得した結果。取得前は `undefined`（default オプションを指定していればその値）です。既定では `shallowRef` なので、値ごと置き換えたときだけ変化が検知されます。\n- **status**: `'idle'`・`'pending'`・`'success'`・`'error'` のいずれか。`pending` は status が `'pending'` のときだけ true になる値です。\n- **error**: 失敗したときのエラー。成功していれば `undefined` です。\n- **refresh**（別名 execute）: 取得し直します。\n\n主なオプションは次のとおりです。\n\n- `lazy: true`: 取得の完了を待たずにページへ移動します（既定では、クライアントでの画面の移動は取得の完了を待ちます）。\n- `server: false`: サーバーでは取得せず、クライアントでだけ取得します。\n- `immediate: false`: すぐには取得せず、execute を呼んだときに取得します。\n- `pick` / `transform`: 結果の一部だけを残したり加工したりして、クライアントへ送る量を減らします。\n\n### key でデータを識別する\n\nuseFetch と useAsyncData は、**key** でデータを識別します。useFetch の key は、URL・オプション・ソースコード上の呼び出し位置から自動で作られます。useAsyncData で第1引数に処理を渡すと、呼び出し位置から key が作られます。自動の key には呼び出し位置が入るので、別のコンポーネントで同じ URL を取っても、そのままでは別のデータとして扱われます。複数の箇所で同じデータを使いたいときや、composable の中で使うときは、key を明示します。\n\n同じ key で呼んだ useAsyncData / useFetch は、`data`・`error`・`status` を共有します。別のコンポーネントで同じ key を使えば、同じデータを1回の取得で使い回せます。そのかわり、同じ key では `handler`・`deep`・`transform`・`pick`・`getCachedData`・`default` を揃える必要があり、食い違うと開発時に警告が出ます。\n\n> [!NOTE]\n> 同じ key のデータ取得が状態を共有する仕組み、`data`・`error` の既定値が `undefined` であること、`data` が `shallowRef` であること、`pending` が `status` と揃っていることは、いずれも Nuxt 4 での変更です。Nuxt 3 では既定値が `null` で、`data` は深いリアクティブでした。最後の章で詳しく扱います。\n\n## SSR と CSR: ハイドレーションと二重の取得\n\nSSR で動く Nuxt アプリでは、URL を直接開いたとき次の順に処理が進みます。\n\n1. **サーバー**で script setup を実行し、データを取得して HTML を作ります。\n2. ブラウザは HTML をすぐに表示します。\n3. **クライアント**で同じコンポーネントの script setup をもう一度実行し、HTML に Vue の動きを結び付けます（**ハイドレーション**）。\n4. その後の画面の移動は、クライアントだけで行います（CSR）。\n\nscript setup が2回動くことが、Nuxt のデータ取得を理解する鍵です。\n\n```ts bad\n// サーバーで取得し、ハイドレーションでもう一度取得する\nconst contracts = await $fetch('/api/contracts')\n```\n\n```ts good\n// サーバーで取得した結果がペイロードでクライアントへ渡り、ハイドレーションでは取得し直さない\nconst { data: contracts } = await useFetch('/api/contracts')\n```\n\n`$fetch` はただのリクエストなので、2回の実行で2回送られます。二重の取得は無駄なだけでなく、2回の結果が違えばサーバーの HTML とクライアントの描画が食い違い（ハイドレーションの不一致）、操作できるようになるまでの時間も延びます。useFetch と useAsyncData は、サーバーで取得した結果を `useNuxtApp().payload` に入れて HTML と一緒に送り、ハイドレーションではそれを使います。\n\n### サーバーとクライアントで動きを分ける\n\nサーバーにはブラウザの API（`window`・`localStorage` など）がありません。また、ハイドレーションではサーバーの HTML とクライアントの最初の描画が一致している必要があります。ブラウザでしか分からない値は、次のいずれかで扱います。\n\n- **onMounted** の中で読む: onMounted はハイドレーションのあとにクライアントだけで実行されます。\n- **ClientOnly** で囲む: `<ClientOnly>` の中身はクライアントだけで描画されます。\n- **ファイル名の接尾辞**: `Chart.client.vue` のようにするとクライアントだけで描画するコンポーネントになります。plugin の `.client` / `.server` も同じ考え方です。\n- **import.meta.client / import.meta.server**: コードの中で、いま実行しているのがクライアントかサーバーかを判定します。\n- **useFetch の server: false**: サーバーでは取得せず、クライアントでだけ取得します。\n\n```vue bad\n<script setup lang=\"ts\">\n// サーバーでの描画中に実行されると、localStorage がないのでエラーになる\nconst last = localStorage.getItem('last')\n</script>\n\n<template>\n  <p>最後に開いた契約: {{ last }}</p>\n</template>\n```\n\n```vue good\n<script setup lang=\"ts\">\nconst last = ref<string | null>(null)\nonMounted(() => {\n  last.value = localStorage.getItem('last')\n})\n</script>\n\n<template>\n  <p v-if=\"last\">最後に開いた契約: {{ last }}</p>\n</template>\n```\n\n## server routes と runtimeConfig\n\n### server routes でモック API を作る\n\nserver/api に置いたファイルは、`/api/...` の API になります。ファイル名に `.get` や `.post` を付けると、その HTTP メソッドだけを受け付けます。\n\n```ts\n// server/api/contracts.get.ts → GET /api/contracts\nexport default defineEventHandler(() => {\n  return [\n    { id: 1, title: '業務委託契約', status: '締結済み' },\n    { id: 2, title: '秘密保持契約', status: '審査中' },\n  ]\n})\n```\n\n```ts\n// server/api/contracts/[id].get.ts → GET /api/contracts/:id\nexport default defineEventHandler((event) => {\n  const id = getRouterParam(event, 'id')\n  return { id: Number(id), title: '業務委託契約', status: '締結済み' }\n})\n```\n\nページからは `useFetch('/api/contracts')` で呼べます。バックエンドの API ができる前に画面を作るときの、モック API として使えます。server のコードはブラウザに送られないので、秘密の値を使う処理を置く場所にもなります。\n\n### runtimeConfig で公開値と秘密値を分ける\n\nAPI の URL やトークンのように環境ごとに変わる値は、nuxt.config の `runtimeConfig` に定義します。\n\n```ts\n// nuxt.config.ts\nexport default defineNuxtConfig({\n  runtimeConfig: {\n    apiToken: '', // トップレベル: サーバーだけで読める秘密の値\n    public: {\n      apiBase: '', // public の中: クライアントにも送られる公開の値\n    },\n  },\n})\n```\n\n- トップレベルのキーは**サーバーだけ**で読めます。クライアントの `useRuntimeConfig()` からは `public`（と `app`）のキーしか読めません。\n- `public` の中のキーは、ページごとのペイロードに入ってクライアントへ送られます。誰でも読めるので、秘密の値は入れません。\n- 値は環境変数で上書きします。`NUXT_` で始め、キーの区切りを `_` にした大文字の名前を使います（`apiToken` は `NUXT_API_TOKEN`、`public.apiBase` は `NUXT_PUBLIC_API_BASE`）。上書きできるのは nuxt.config に定義したキーだけです。\n- server route の中では `useRuntimeConfig(event)` と event を渡すと、実行時の環境変数の値が反映されます。\n\n```vue bad\n<script setup lang=\"ts\">\n// script setup はクライアントでも動く。クライアントでは apiToken は読めず、\n// 読めたとしてもトークンがブラウザに渡ってしまう\nconst config = useRuntimeConfig()\nconst contracts = await $fetch(`${config.public.apiBase}/contracts`, {\n  headers: { Authorization: `Bearer ${config.apiToken}` },\n})\n</script>\n```\n\n```ts good\n// server/api/external-contracts.get.ts\nexport default defineEventHandler(async (event) => {\n  const config = useRuntimeConfig(event)\n  // トークンはサーバーの中だけで使い、ブラウザには結果だけを返す\n  return await $fetch(`${config.public.apiBase}/contracts`, {\n    headers: { Authorization: `Bearer ${config.apiToken}` },\n  })\n})\n```\n\n> [!CAUTION]\n> nuxt.config に書いた値（`process.env` から読んだ値を含む）は、サーバーのビルド結果に書き込まれます。秘密の値は nuxt.config では空にしておき、環境変数で渡します。また、秘密の値をテンプレートに描画したり useState に入れたりすると、クライアントへ送られてしまいます。\n\n## route middleware と plugins\n\n### route middleware で画面の移動に割り込む\n\nroute middleware は、ページへ移動する前に実行される処理です。ログインしていないユーザーをログインページへ移動させる「認証ガード」が代表的な使い方です。\n\n```ts\n// app/middleware/auth.ts\nexport default defineNuxtRouteMiddleware((to) => {\n  const user = useCurrentUser()\n  if (!user.value && to.path !== '/login') {\n    return navigateTo('/login')\n  }\n})\n```\n\n```vue\n<!-- app/pages/contracts/index.vue -->\n<script setup lang=\"ts\">\ndefinePageMeta({ middleware: 'auth' })\n</script>\n```\n\n- 何も返さなければ移動はそのまま続きます。`navigateTo` を返すとそのパスへリダイレクトし、`abortNavigation()` を返すと移動を止めます。\n- 移動先と移動元は、`useRoute()` ではなく引数の `to` と `from` で読みます。\n- 種類は3つです。ページの definePageMeta に直接書く**無名の middleware**、app/middleware に置いて名前で指定する**名前付きの middleware**、ファイル名に `.global` を付けてすべての移動で実行する**グローバルな middleware**です。グローバルなものが先に、ページで指定したものが後に実行されます。\n- SSR では、最初に開いたページの middleware がサーバーでの描画時と、クライアントでもう一度実行されます。\n\n> [!NOTE]\n> Nuxt 4 では、app/middleware の子フォルダにある index ファイルも middleware として登録されます。たとえば `middleware/auth/index.ts` は `auth` という名前になります。詳しくは最後の章で扱います。\n\n### plugins でアプリの起動時に処理を足す\n\nplugin は、Vue アプリを作るときに実行される処理です（SSR ではリクエストごとにサーバーで1回、ブラウザで1回）。app/plugins の直下に置いたファイルが自動で登録されます。ファイル名に `.client` / `.server` を付けると、クライアントだけ・サーバーだけで読み込まれます。\n\n```ts\n// app/plugins/format.ts\nexport default defineNuxtPlugin(() => {\n  return {\n    provide: {\n      yen: (value: number) => `${value.toLocaleString('ja-JP')}円`,\n    },\n  }\n})\n```\n\n`provide` で返した値は、`$` を付けた名前で使えます。\n\n```vue\n<script setup lang=\"ts\">\nconst { $yen } = useNuxtApp()\n</script>\n\n<template>\n  <p>{{ $yen(120000) }}</p>\n</template>\n```\n\nplugin は、外部ライブラリの初期化や Vue のプラグインの登録、アプリ全体のエラーの扱いなどに向いています。plugin はページの移動ごとには実行されないので、移動を見張る処理は route middleware に書きます。また、公式ドキュメントは、ヘルパーを provide で配るより composable にすることを強く勧めています。上の例の `$yen` も、app/utils に関数を置けば自動インポートで使えます。\n\n## Nuxt 3 から 4 への変更点\n\nNuxt 3 で書かれたプロジェクトを読むときに気づくべき主な違いを、公式のアップグレードガイドに沿ってまとめます。アップグレードの手順そのものは扱いません。\n\n### ディレクトリ構成\n\n既定のソースディレクトリ（srcDir）が、プロジェクトのルートから app に変わりました。pages・components・composables などは app の下に置きます。server・public・layers・modules はルート直下から解決されます。\n\n```text\nNuxt 3（既定）           Nuxt 4（既定）\npages/                   app/pages/\ncomponents/              app/components/\ncomposables/             app/composables/\napp.vue                  app/app.vue\nserver/                  server/\npublic/                  public/\n```\n\n### データ取得\n\n変更が最も集まっているのがデータ取得です。\n\n| 変更点 | Nuxt 3 | Nuxt 4 |\n| --- | --- | --- |\n| 同じ key の取得 | 呼び出しどうしの共有は保証されない | `data`・`error`・`status` を共有する。`getCachedData` は取得のたびに呼ばれる |\n| `data`・`error` の既定値 | `null` | `undefined` |\n| `data` のリアクティビティ | 深いリアクティブ | `shallowRef`（`deep` の既定値が `false`） |\n| `pending` | 独立した値 | `status` が `'pending'` のときだけ true。`immediate: false` では最初の取得まで false |\n| `refresh({ dedupe })` | `true` / `false` | `'cancel'` / `'defer'`（既定は `'cancel'`） |\n\n特に気を付けたいのは次の2つです。\n\n**null との比較が効かなくなる**: 取得前の data は `undefined` になったので、`data.value === null` や `data !== null` で読み込み済みかを判定しているコードは、意図と違う動きになります。読み込み状態は `status` で判定するのが確実です。\n\n**ネストしたプロパティの書き換えが反映されない**: data が shallowRef になったので、取得した値の中身をその場で書き換えても画面は更新されません。\n\n```ts bad\nconst { data } = await useFetch('/api/contracts/1')\n// Nuxt 4 では data は shallowRef なので、画面は更新されない\ndata.value.status = '審査中'\n```\n\n```ts good\nconst { data } = await useFetch('/api/contracts/1')\n// 値ごと置き換えれば shallowRef でも検知される\ndata.value = { ...data.value, status: '審査中' }\n```\n\n中身を直接書き換える必要がある場合だけ、`useFetch(url, { deep: true })` のように deep を指定します。\n\n### ルートのメタ情報\n\n`definePageMeta` で指定した `name` や `path` などは、`route.meta` には入らず、ルートオブジェクトにだけ載るようになりました。`route.meta.name` を読んでいるコードは `route.name` に直します。\n\n### middleware の index ファイル\n\napp/middleware の子フォルダにある index ファイルが、middleware として登録されるようになりました。`middleware/auth/index.ts` は `auth` という名前になります。Nuxt 3 のプロジェクトで middleware のフォルダに index ファイルを置いている場合は、意図せず middleware として動き出さないか確かめます。\n\n### 変わらないもの\n\nファイルベースルーティング（`[id].vue` と `useRoute().params`）、`NuxtLink`、`useState`、server routes、runtimeConfig の公開範囲、route middleware と plugins の基本的な書き方は、Nuxt 3 と同じです。Nuxt 3 のプロジェクトを読むときは、ディレクトリの場所とデータ取得まわりの違いを意識すれば、ほとんどのコードをそのまま理解できます。\n\n## まとめ\n\n- Nuxt 4 は app（アプリ側）と server（サーバー側）に分かれる。app/components・composables・utils は自動インポートされ、Nuxt の composable は script setup・plugin・middleware の中で呼ぶ。\n- app/pages のファイルがルートになる。動的なパラメータは `[id].vue` と `useRoute().params`、移動は NuxtLink。\n- アプリ全体の状態は useState で共有する。モジュールのトップレベルに ref を置くと、サーバーでリクエストをまたいで共有されてしまう。\n- ページの表示に必要なデータは useFetch / useAsyncData で取る。script setup はサーバーとクライアントで2回動くので、$fetch を直接書くと二重に取得する。同じ key の取得は状態を共有する。\n- ブラウザでしか分からない値は onMounted や ClientOnly で扱い、ハイドレーションの不一致を避ける。\n- 秘密の値は runtimeConfig のトップレベルに定義して server のコードだけで読み、環境変数で渡す。public の値はクライアントに送られる。\n- 認証ガードのような移動の制御は route middleware、起動時の初期化は plugin に書く。\n- Nuxt 3 からの主な違いは、app ディレクトリと、データ取得（key の共有、`undefined` の既定値、shallowRef の data、status と揃った pending）。\n\n## 自分の Nuxt 4 プロジェクトで確かめる3点\n\nこのレッスンでは新しいアプリは作りません。Nuxt 4 のプロジェクトを1つ用意し（手元になければ公式ドキュメントのインストール手順で作ります）、次の3点を確かめてください。コードはこのリポジトリではなく、自分の作業用リポジトリに置きます。\n\n1. **useState と ref の違い**: 同じキーの useState を2つのコンポーネントで使ったときと、コンポーネントごとに ref を作ったときで、片方を書き換えたときにもう片方がどうなるかを比べます。\n2. **useFetch の key と共有**: 同じ URL を useFetch で取る2つのコンポーネントを同じページに置き、key を指定しない場合と、両方に `key: 'contracts'` を指定した場合を比べます。別のページから NuxtLink でそのページへ移動したときと、片方の refresh を押したときに、開発者ツールのネットワークタブでリクエストが何回送られるかと、もう片方の表示がどうなるかを確かめます。\n3. **runtimeConfig の公開範囲**: トップレベルと public にそれぞれ値を定義し、ページの script setup と server route の両方で `useRuntimeConfig()` を読んで、どちらの値がどこで読めるかと、ページのソースにどちらの値が含まれるかを確かめます。\n",
+    },
+    {
+      domain: 'frontend',
+      topic: 'nuxt',
+      lessonId: 'frontend-nuxt-02',
+      title: 'Pinia での状態管理とコンポーネントのテスト・Storybook',
+      estimatedMinutes: 40,
+      publishedAt: '2027-01-01',
+      questions: [
+        {
+          id: 'frontend-nuxt-02-q1',
+          type: 'mcq',
+          prompt:
+            '契約管理のアプリで、(ア) 契約の行コンポーネントが表示する契約名、(イ) 一覧・検索ダイアログ・ヘッダーの3か所で読み書きし、「条件をクリア」などの操作も持つ絞り込み条件、の2つの置き場所を決めます。組み合わせとして最も適切なものはどれですか？',
+          choices: [
+            'どちらも Pinia のストアに置く。状態はすべてストアに集めるほど、データの流れが追いやすくなる',
+            '(ア) は useState、(イ) は composable の中で作る ref。composable は同じ名前で呼べば、どこからでも同じ ref を返す',
+            '(ア) は親から props で渡し、(イ) は Pinia のストアに置く。離れた画面で共有し、変更の処理もまとめたい状態だけをストアに入れる',
+            '(ア) は親から props で渡し、(イ) はモジュールのトップレベルに置いた ref にする。SSR でもリクエストごとに別の ref が作られる',
+          ],
+          answerIndex: 2,
+          explanation:
+            '状態は、必要な範囲のうちいちばん狭い場所に置くのが基本です。行が表示する契約名は親が持つデータなので props で渡せば足ります。離れた複数の画面で共有し、クリアなどの操作も一緒に持つ絞り込み条件は、状態と操作をまとめられる Pinia のストアが向いています。何でもストアに入れると、どのコンポーネントからでも書き換えられる状態が増え、かえって流れを追いにくくなります。composable の中で作る ref は呼び出すたびに新しくなるので、3か所で共有できません。モジュールのトップレベルの ref は、サーバーではすべてのリクエストで共有され、別のユーザーの状態が混ざるおそれがあります。',
+        },
+        {
+          id: 'frontend-nuxt-02-q2',
+          type: 'mcq',
+          prompt:
+            "setup store の useContractFilterStore は、keyword（ref、初期値は空文字）・hasFilter（computed、keyword が空でなければ true）・setKeyword（keyword を書き換える action）を返します。`const store = useContractFilterStore(); const { keyword, setKeyword } = store; const { hasFilter } = storeToRefs(store); setKeyword('業務')` を実行した直後の値として正しいものはどれですか？",
+          choices: [
+            "keyword は '業務'、hasFilter.value は true。ストアは reactive なので、どの取り出し方でも最新の値を追う",
+            'keyword は空文字のまま、hasFilter.value は true。ストアから直接取り出した keyword は、その時点の値のコピーになっている',
+            'keyword は空文字のまま、hasFilter.value は false。action も分割代入するとストアとの結びつきが切れ、ストアの状態は変わらない',
+            'setKeyword の呼び出しでエラーになる。action は storeToRefs で取り出さないと使えない',
+          ],
+          answerIndex: 1,
+          explanation:
+            'ストアは reactive で包まれたオブジェクトなので、プロパティを読むと ref が外れた値が返ります。分割代入した keyword は、取り出した時点の空文字のコピーで、その後の変更を追いません。storeToRefs は状態と getter をそれぞれ ref として取り出すので、hasFilter.value は最新の true になります。action はストアに結び付いたただの関数なので、直接分割代入して呼んでもストアの状態を書き換えます。storeToRefs は action を含まないので、action を storeToRefs から取り出そうとすると undefined になります。',
+        },
+        {
+          id: 'frontend-nuxt-02-q3',
+          type: 'mcq',
+          prompt:
+            'Nuxt 4 のページの script setup で、契約の一覧を表示しようとしています。Pinia との分担を踏まえた実装として最も適切なものはどれですか？',
+          choices: [
+            'ストアに「$fetch で一覧を取得して状態に入れる」action を作り、script setup で `await store.load()` と書く。ストアの状態はペイロードで引き継がれるので、クライアントではリクエストは送られない',
+            'ストアのファイルのトップレベルで $fetch を実行し、結果を ref に入れて export する。1回だけ実行されるので、いちばん効率がよい',
+            '一覧は useFetch で取り、同じ内容を watch でストアにも写しておく。両方に同じデータを持たせると、どちらから読んでも安全になる',
+            '一覧は useFetch で取り、絞り込み条件のような画面の状態をストアに置く。表示する一覧は、2つを組み合わせた computed で作る',
+          ],
+          answerIndex: 3,
+          explanation:
+            'サーバーから取るデータは useFetch に任せると、ペイロードでの引き継ぎ、読み込み中やエラーの状態、key による共有まで面倒を見てくれます。ストアには、クライアント側で作られて複数の画面で共有する状態を置き、表示用の一覧は computed で組み合わせます。ストアの状態がペイロードで引き継がれるのは本当ですが、script setup はハイドレーションでもう一度実行されるので、`await store.load()` と書いただけでは中の $fetch がクライアントでも送られます。action で取得したいときは callOnce で包みます。ファイルのトップレベルに置いた ref は、サーバーですべてのリクエストに共有されてしまいます。同じデータを2か所に持つと、片方だけが更新されて食い違う原因になります。',
+        },
+        {
+          id: 'frontend-nuxt-02-q4',
+          type: 'mcq',
+          prompt:
+            '契約の登録機能で、次の3つを確かめます。(1) 絞り込み条件のストアで、clear を呼ぶとすべての条件が初期値に戻る。(2) 契約フォームで、契約名が空のまま送信するとエラーが表示され、save イベントは発行されない。(3) ログインして契約を登録し、一覧に表示されるまでの流れが、本物のサーバーとブラウザで通る。テストの種類の割り当てとして最も適切なものはどれですか？',
+          choices: [
+            '(1) は単体テスト、(2) はコンポーネントテスト、(3) は E2E テスト',
+            '3つとも E2E テスト。実際の画面で確かめられるなら、単体テストやコンポーネントテストを書く意味はない',
+            '(1) はコンポーネントテスト、(2) は E2E テスト、(3) は単体テスト',
+            '3つともコンポーネントテスト。サーバーの応答をモックすれば、(3) の本物のサーバーとのつながりも確かめられる',
+          ],
+          answerIndex: 0,
+          explanation:
+            'ストアの action は画面がなくても動くロジックなので、単体テストで速く細かく確かめられます。フォームの入力に対する表示とイベントは、コンポーネントを1つ描画すれば確かめられます。複数の画面とサーバーをまたぐ流れは、本物のブラウザとサーバーを動かす E2E テストの役割です。すべてを E2E にすると、遅くなるうえ、失敗したときにどこが原因かを絞り込みにくくなります。E2E は重要な流れに絞り、細かな条件の組み合わせは下の層で確かめます。逆に、サーバーの応答をモックしたテストでは、本物のサーバーとつながるかどうかは分かりません。',
+        },
+        {
+          id: 'frontend-nuxt-02-q5',
+          type: 'mcq',
+          prompt:
+            "契約フォーム ContractForm は、契約名が空のまま送信されると error という ref にメッセージを入れ、テンプレートの `<p v-if=\"error\" role=\"alert\">` に表示します。`it('空なら表示', () => { const wrapper = mount(ContractForm); wrapper.find('form').trigger('submit'); expect(wrapper.find('[role=\"alert\"]').exists()).toBe(true) })` というテストが失敗しました。コンポーネントは正しく動いています。原因と直し方として正しいものはどれですか？",
+          choices: [
+            'trigger はフォームの submit に対応していない。wrapper.vm の onSubmit を直接呼ぶように書き換える',
+            'mount は子要素を描画しないので、p 要素は見つからない。shallowMount に書き換える',
+            'DOM の更新は状態の変更のあとに非同期で行われるのに、それを待たずに確かめている。テストを async にして、trigger の前に await を付ける',
+            "Vitest では要素の有無を exists で確かめられない。wrapper.emitted('alert') で確かめる",
+          ],
+          answerIndex: 2,
+          explanation:
+            'Vue は状態の変更をすぐには DOM に反映せず、まとめて次のタイミングで更新します。trigger を呼んだ直後は、error は変わっていても p 要素はまだ描画されていません。trigger と setValue は DOM の更新を待つ Promise（nextTick）を返すので、await を付ければ更新後の画面を確かめられます。trigger は submit も発火できます。wrapper.vm の関数を直接呼ぶと、フォームの送信と関数がつながっているかを確かめられなくなります。mount は子まで描画するもので、子コンポーネントをスタブに置き換えるのが shallowMount です。exists は Vue Test Utils の機能で Vitest でも使えます。emitted はコンポーネントが発行したイベントの記録なので、表示の確認には使えません。',
+        },
+        {
+          id: 'frontend-nuxt-02-q6',
+          type: 'mcq',
+          prompt:
+            "契約一覧のコンポーネント ContractList は、script setup の中で `await useFetch('/api/contracts')` を使っています。このコンポーネントが一覧を表示することを、サーバーを立てずに確かめるテストとして最も適切なものはどれですか？",
+          choices: [
+            'Vue Test Utils の mount で描画する。Nuxt の環境でなくても、useFetch は自動インポートされるので、そのまま動く',
+            'Nuxt の環境で、registerEndpoint で /api/contracts の応答を用意し、await mountSuspended(ContractList) で描画して、表示された行を確かめる',
+            'Nuxt の環境で Vue Test Utils の mount を使い、描画の直後に行を確かめる。async な setup の完了は mount が待ってくれる',
+            'mockNuxtImport を各テストの it の中で呼び、テストごとに useFetch を別の実装へ差し替える。呼んだテストの中でだけ有効になる',
+          ],
+          answerIndex: 1,
+          explanation:
+            'mountSuspended は、Nuxt のアプリの文脈の中でコンポーネントを描画し、async な setup が終わるまで待ちます。registerEndpoint でテスト用の応答を用意すれば、useFetch を本物のまま動かして、取得から表示までを確かめられます。自動インポートは Nuxt のビルドの仕組みなので、Nuxt の環境でない単体テストでは useFetch は定義されていません。Nuxt の環境でも、ただの mount は Suspense で包まないので、async な setup を持つコンポーネントは描画されません。mockNuxtImport は vi.mock に変換されてファイルの先頭へ移されるので、1つのファイルで同じ名前に使えるのは1回だけで、テストの中だけで有効にすることはできません。',
+        },
+        {
+          id: 'frontend-nuxt-02-q7',
+          type: 'mcq',
+          prompt:
+            "「条件をクリア」ボタンは、押すとストアの clear（keyword を空文字に戻す action）を呼びます。テストで `createTestingPinia({ createSpy: vi.fn, initialState: { contractFilter: { keyword: '業務' } } })` を使って描画し、ボタンを押しました。このあとの結果として正しいものはどれですか？（store は同じテスト内で取得した useContractFilterStore()）",
+          choices: [
+            'store.clear は1回呼ばれたと記録され、store.keyword は空文字になる。action は監視されるだけで、中身は必ず実行される',
+            'store.clear の呼び出しは記録されず、store.keyword だけが空文字になる。記録するには vi.spyOn を別に呼ぶ必要がある',
+            'initialState を渡したストアは読み取り専用になるので、ボタンを押した時点でエラーになる',
+            "store.clear は1回呼ばれたと記録されるが、store.keyword は '業務' のまま。中身も実行したければ stubActions に false を指定する",
+          ],
+          answerIndex: 3,
+          explanation:
+            "createTestingPinia は既定で action をスタブ（中身のない関数）に置き換え、呼び出しだけを記録します。そのため toHaveBeenCalledTimes(1) は成功しますが、clear の中身は実行されず、keyword は '業務' のままです。コンポーネントのテストでは「正しい action を呼んだか」までを確かめ、action の中身はストアの単体テストで確かめる、という分け方に向いた既定値です。画面の変化まで確かめたいときは stubActions に false を指定します。その場合も呼び出しは記録されます。initialState は状態の初期値を決めるだけで、読み取り専用にはなりません。createSpy は、Vitest で globals を有効にしていないときに、記録に使う関数を渡すための指定です。",
+        },
+        {
+          id: 'frontend-nuxt-02-q8',
+          type: 'mcq',
+          prompt:
+            "`defineModel<string>()` を使う入力コンポーネントのストーリーを、args に `modelValue: '業務委託契約'` だけを渡して作りました。入力した文字が、親の画面に反映される様子まで見せるストーリーにするには、どうするのが適切ですか？",
+          choices: [
+            'render の中で ref を作り、テンプレートでコンポーネントに v-model でつなぐ。ストーリーが、状態を持つ親の役割を引き受ける',
+            '何もしなくてよい。コンポーネントが update:modelValue を発行すると、Storybook が args の modelValue を自動で書き換える',
+            'args に v-model という名前のキーを作り、初期値を渡す。Storybook がこれを v-model として展開する',
+            'コンポーネント側を、props を受け取らずに内部の ref だけで動くように書き換える。Storybook では v-model を使うコンポーネントを表示できない',
+          ],
+          answerIndex: 0,
+          explanation:
+            'v-model は、modelValue という props と update:modelValue というイベントの組み合わせで、値を書き換えるのは親の役目です。args で渡せるのは props とイベントの受け手なので、args だけのストーリーには値を書き戻す親がいません。render の中で ref を作って v-model でつなげば、ストーリーが親の役割を果たし、入力が反映される様子を見せられます。Storybook は update:modelValue を受けて args を書き換えてはくれません。v-model はテンプレートの構文なので、args のキーにしても展開されません。表示のためにコンポーネントの設計を変える必要もありません。',
+        },
+        {
+          id: 'frontend-nuxt-02-q9',
+          type: 'mcq',
+          prompt:
+            'CSF 3 で書いた多数のストーリーがある Nuxt のプロジェクトで、Storybook 11 を使います。CSF 3 と CSF 4 についての説明として正しいものはどれですか？',
+          choices: [
+            'Storybook 11 では CSF 3 のストーリーは読み込まれないので、上げる前にすべて CSF 4 に書き換える必要がある',
+            'CSF 4 は、definePreview で作った preview から preview.meta、meta.story の順に組み立て、型が引き継がれる。CSF 3 のストーリーも引き続き動くので、少しずつ移せる',
+            'CSF 4 では、meta を default export し、各ストーリーに StoryObj 型を付ける。CSF 3 との違いは、ファイルの拡張子だけである',
+            'CSF 4 の definePreview は、どのフレームワークでも storybook/test から読み込む。Nuxt 専用の読み込み元はない',
+          ],
+          answerIndex: 1,
+          explanation:
+            'CSF 4 は、definePreview、preview.meta、meta.story の順に、前の関数の戻り値から次を作る書き方です。型が順に引き継がれるので、Meta や StoryObj を自分で付けなくても args が型チェックされます。Storybook 11 でも CSF 3 のストーリーは動くので、一度に書き換える必要はなく、変換用のコマンド（csf-factories の automigrate）も用意されています。meta を default export して StoryObj を付けるのは CSF 3 の書き方です。definePreview は使っているフレームワークのパッケージから読み込み、Nuxt では @storybook-vue/nuxt です。storybook/test は expect や fn などのテスト用の道具を読み込む場所です。',
+        },
+      ],
+      relativePath: 'frontend/nuxt/frontend-nuxt-02.md',
+      body: "\n# Pinia での状態管理とコンポーネントのテスト・Storybook\n\n前のレッスンでは、Nuxt の `useState` で小さな状態を共有しました。アプリが大きくなると、状態だけでなく「状態をどう変えるか」もまとめたくなります。そして、コンポーネントが増えるほど、変更で何かを壊していないかを手で確かめるのは難しくなります。\n\nこのレッスンでは、状態をまとめる **Pinia**、動きを確かめる **Vitest と Vue Test Utils**、コンポーネントを1つずつ表示して確かめる **Storybook** を、契約管理の画面を例に整理します。Vue 3 の2つのレッスン（リアクティビティ、コンポーネント設計と composables）と、前のレッスン「Nuxt 4 の基本機能とデータ取得」を前提にします。\n\n> [!NOTE]\n> 内容は Nuxt 4.7、Pinia 4.1、`@pinia/nuxt` 1.0、Vitest 5.1、Vue Test Utils 2.6、`@nuxt/test-utils` 4.5、Storybook 11.1 で確かめています。既定値は版によって変わるので、手元の版が違うときは公式ドキュメントも確認してください。\n\n## 状態の置き場所: props・composable・useState・Pinia\n\nPinia を学ぶ前に、「そもそもストアに入れるべき状態か」を判断できるようにします。候補は4つあります。\n\n| 置き場所 | 共有される範囲 | 向いている状態の例 |\n| --- | --- | --- |\n| コンポーネントの `ref` と props | そのコンポーネントと子 | 入力中の文字、ダイアログの開閉、行に表示する契約名 |\n| composable の中の `ref` | 呼び出したコンポーネントごとに別々 | 使い回したい「ロジック」。状態は共有しない |\n| `useState` | アプリ全体（リクエストごと） | ログイン中のユーザー名のような、単純な値 |\n| Pinia のストア | アプリ全体（リクエストごと） | 複数の画面で使う絞り込み条件のように、操作も一緒に持つ状態 |\n\n基本は、**必要な範囲のうち、いちばん狭い場所に置く**ことです。まずコンポーネントの中に置き、兄弟で必要になったら親へ移し、離れた画面でも必要になったら `useState` や Pinia を考えます。\n\n`useState` と Pinia は、どちらも SSR で安全にアプリ全体の状態を共有できます。違いは、まとめられるものの量です。`useState` が共有するのは値だけですが、Pinia のストアは、状態・そこから計算する値（getter）・状態を変える処理（action）を1つにまとめます。「条件をクリア」のような操作が増えてきたら、Pinia に移す頃合いです。Vue DevTools で状態を追えるのも利点です。\n\n> [!WARNING]\n> 何でもストアに入れると、どこからでも書き換えられる状態が増え、変更の原因を追いにくくなります。1つの画面でしか使わない状態は、コンポーネントに残しておきます。\n\n## Pinia のストア: 2つの書き方と storeToRefs\n\nストアは `defineStore` で定義します。第1引数はストアの ID で、アプリの中で重複しない名前にします。書き方は2つあります。\n\n### setup store\n\n`<script setup>` と同じ感覚で書けるのが setup store です。\n\n```ts\n// app/stores/contractFilter.ts\nimport { defineStore } from 'pinia'\nimport { computed, ref } from 'vue'\n\nexport const useContractFilterStore = defineStore('contractFilter', () => {\n  const keyword = ref('')\n  const status = ref<'all' | '審査中' | '締結済み'>('all')\n\n  const hasFilter = computed(() => keyword.value !== '' || status.value !== 'all')\n\n  function clear() {\n    keyword.value = ''\n    status.value = 'all'\n  }\n\n  return { keyword, status, hasFilter, clear }\n})\n```\n\n`ref` が状態、`computed` が getter、関数が action になります。\n\n### option store\n\n同じストアを、オブジェクトで書くのが option store です。\n\n```ts\nexport const useContractFilterStore = defineStore('contractFilter', {\n  state: () => ({\n    keyword: '',\n    status: 'all' as 'all' | '審査中' | '締結済み',\n  }),\n  getters: {\n    hasFilter: (state) => state.keyword !== '' || state.status !== 'all',\n  },\n  actions: {\n    clear() {\n      this.keyword = ''\n      this.status = 'all'\n    },\n  },\n})\n```\n\n| | setup store | option store |\n| --- | --- | --- |\n| 書き方 | Composition API と同じ | 状態・getter・action の置き場所が決まっている |\n| composable や `watch` | 中で自由に使える | 使い方に制限がある |\n| `$reset()` | 用意されていない。必要なら自分で書く | 状態を初期値に戻せる |\n\nどちらを選んでも、使う側の書き方は同じです。Composition API に慣れていれば setup store が自然です。このレッスンでは setup store を使います。\n\n> [!WARNING]\n> setup store では、状態にした `ref` を**すべて return** します。返し忘れた `ref` は Pinia から状態として見えず、SSR でクライアントへ引き継がれず、DevTools にも出ません。\n\n### storeToRefs が必要な理由\n\nストアは `reactive` で包まれたオブジェクトです。そのため `store.keyword` のように `.value` なしで読めます。そのかわり、分割代入すると、`reactive` のオブジェクトと同じ落とし穴があります。\n\n```ts bad\nconst store = useContractFilterStore()\n// keyword はこの時点の文字列のコピー。ストアが変わっても追わない\nconst { keyword, hasFilter } = store\n```\n\n```ts good\nconst store = useContractFilterStore()\n// 状態と getter は、ref として取り出す\nconst { keyword, hasFilter } = storeToRefs(store)\n// action はただの関数なので、そのまま取り出してよい\nconst { clear } = store\n```\n\n`storeToRefs` は、ストアの状態と getter だけを、それぞれ結びつきを保った ref にして返します。action は含まれません。取り出した `keyword` は ref なので、`<input v-model=\"keyword\" />` のようにつなげば、ストアの状態がそのまま書き換わります。\n\n分割代入をせず、テンプレートで `store.keyword` と書くなら `storeToRefs` は要りません。\n\n## Nuxt と SSR での Pinia\n\n### @pinia/nuxt が用意するもの\n\nNuxt では、`@pinia/nuxt` モジュールを使います。`npx nuxi@latest module add pinia` で追加すると、次のように設定されます。\n\n```ts\n// nuxt.config.ts\nexport default defineNuxtConfig({\n  modules: ['@pinia/nuxt'],\n})\n```\n\n- `defineStore`・`storeToRefs`・`usePinia` などが自動インポートされます。\n- **app/stores の直下**のファイルにあるストアも自動インポートされます。app/stores/contract/filter.ts のような入れ子のファイルは、既定では対象になりません。\n\n入れ子のフォルダも対象にしたいときは、`storesDirs` を指定します。\n\n```ts\nexport default defineNuxtConfig({\n  modules: ['@pinia/nuxt'],\n  pinia: {\n    storesDirs: ['stores/**'],\n  },\n})\n```\n\n> [!WARNING]\n> `@pinia/nuxt` 1.0.4 で確かめたところ、`storesDirs` のパスは app から解決されました。`app/stores/**` と書くと、app/app/stores を探すことになり、直下のストアも自動インポートされなくなります。公式の説明にはプロジェクトのルートからの相対パスと書かれている箇所もあるので、設定したあとに自動インポートが効いているかを確かめてください。\n\n### ストアはリクエストごとに作られる\n\n前のレッスンで見たように、モジュールのトップレベルに `ref` を置くと、サーバーではすべてのリクエストで共有されてしまいます。Pinia ではこの問題は起きません。`defineStore` が定義するのはストアの作り方だけで、状態の実体は **Pinia のインスタンス**が持ち、`@pinia/nuxt` がそれをリクエストごとに新しく作るからです。\n\n1. サーバーがリクエストを受け、新しい Pinia を作る。\n2. script setup で `useContractFilterStore()` を呼ぶと、その Pinia の中にストアができる。\n3. 描画が終わると、ストアの状態が**ペイロード**に入り、HTML と一緒に送られる。\n4. クライアントは、ペイロードの状態からストアを復元する。\n\n> [!CAUTION]\n> ストアの状態は HTML に含まれてブラウザへ送られます。秘密のトークンや、画面に出さない個人情報を、サーバーでストアに入れないでください。\n\n`useContractFilterStore()` は、ファイルのトップレベルではなく、script setup や composable、action の中で呼びます。トップレベルで呼ぶと、どのリクエストの Pinia を使うのかが決まりません。\n\n### useFetch との分担\n\n「サーバーから取った一覧もストアに入れるべきか」は、よくある迷いどころです。目安は次のとおりです。\n\n- **サーバーから取るデータ**は `useFetch` / `useAsyncData` に任せる。ペイロードでの引き継ぎ、読み込み中やエラーの状態、key による共有が最初から揃っています。\n- **クライアント側で作られる状態**（絞り込み条件、選択中の行など）はストアに置く。\n\n```vue\n<!-- app/components/ContractList.vue -->\n<script setup lang=\"ts\">\ntype Contract = { id: number; title: string; status: string }\n\nconst filter = useContractFilterStore()\nconst { keyword } = storeToRefs(filter)\n\nconst { data: contracts } = await useFetch<Contract[]>('/api/contracts', {\n  default: () => [],\n})\n\n// サーバーのデータと画面の状態を、computed で組み合わせる\nconst filtered = computed(() =>\n  contracts.value.filter((c) => c.title.includes(keyword.value)),\n)\n</script>\n\n<template>\n  <input v-model=\"keyword\" aria-label=\"契約名で絞り込む\" />\n  <ul>\n    <li v-for=\"c in filtered\" :key=\"c.id\">{{ c.title }}</li>\n  </ul>\n</template>\n```\n\n取得したデータをストアでも持つと、同じデータが2か所にでき、片方だけが古くなります。\n\nストアの action で取得したい場合は、二重の取得に注意します。script setup はサーバーとクライアントの両方で動くので、action の中の `$fetch` も2回送られます。`callOnce` で包むと、サーバーで実行した処理をハイドレーションで繰り返しません。\n\n```ts bad\n// ハイドレーションでもう一度リクエストが送られる\nawait store.load()\n```\n\n```ts good\nawait callOnce('contracts', () => store.load())\n```\n\n`callOnce` は、既定では同じキーの処理を一度しか実行しません。画面を移動して戻ってきたときにも取り直したいなら、第3引数に `{ mode: 'navigation' }` を渡します。\n\n## テストの全体像: 単体・コンポーネント・E2E\n\n自動テストは、確かめる範囲で3つに分けられます。\n\n| 種類 | 動かすもの | 契約管理での例 | 特徴 |\n| --- | --- | --- | --- |\n| 単体テスト | 関数・composable・ストア | `clear` を呼ぶと条件が初期値に戻る | 速い。失敗の原因が分かりやすい |\n| コンポーネントテスト | 描画したコンポーネント | 契約名が空なら、エラーが出て保存されない | 利用者の操作に近い形で確かめられる |\n| E2E テスト | 本物のブラウザとサーバー | ログインして契約を登録し、一覧に出る | 全体のつながりを確かめられるが、遅く、原因を絞りにくい |\n\n細かな条件の組み合わせは下の2つで数多く確かめ、E2E は「これが動かないと困る」という流れに絞ります。E2E で3つの入力欄の組み合わせをすべて試すと、時間がかかるうえ、失敗しても原因がどこか分かりません。逆に、API の応答をモックしたコンポーネントテストがすべて通っていても、本物のサーバーとつながる保証はありません。役割が違うので、組み合わせて使います。E2E には Playwright などを使いますが、このレッスンでは扱いません。\n\n### Vitest と Jest\n\n単体テストとコンポーネントテストを動かす道具（テストランナー）には、**Vitest** を使います。React のプロジェクトでよく見る Jest と `describe`・`it`・`expect` の書き方はほぼ同じですが、次の違いがあります。\n\n| | Jest | Vitest |\n| --- | --- | --- |\n| コードの変換 | Babel などを別に設定する | Vite の設定とプラグインを使う。アプリと同じ変換でテストできる |\n| ES Modules | 対応は実験的 | 標準で使える |\n| `describe`・`expect` など | 既定でグローバル | 既定では `vitest` から import する（`globals: true` でグローバルにできる） |\n| モック | `jest.fn()`・`jest.mock()` | `vi.fn()`・`vi.mock()` |\n\nNuxt は既定で Vite を使うので、`.vue` ファイルの変換をそのまま活かせる Vitest が自然な選択です。\n\n### Vitest 5 で変わった既定値\n\n古い記事やプロジェクトを読むときは、Vitest 5 の次の変更に気を付けます。\n\n- **`clearMocks` が既定で `true`**: モックの呼び出し履歴が、各テストの前に消えます（モックの実装は残ります）。前のテストの呼び出し回数が混ざらなくなった一方、`beforeAll` やファイルのトップレベルでの呼び出しを、あとのテストで数えることはできません。\n- **`await` を忘れた非同期のアサーションは失敗**: `expect(promise).resolves.toBe(1)` に `await` を付け忘れると、テストが失敗します。以前は警告だけでした。\n- **`vi.mock` はトップレベルだけ**: `vi.mock` はファイルの先頭へ移されて実行されます。`it` や `describe` の中に書くと、エラーになります。\n- **インラインの `test.projects` がルートの設定を引き継ぐ**: 環境ごとにテストを分ける設定で、ルートのプラグインなどが既定で適用されます。引き継ぎたくないときは `extends: false` を指定します。\n\n## Vue Test Utils と Vitest: 契約フォームを確かめる\n\nVue のコンポーネントをテストで描画する公式のライブラリが **Vue Test Utils** です。次の契約フォームを例にします。契約名が空ならエラーを表示し、入力されていれば `save` イベントを発行します。\n\n```vue\n<!-- app/components/ContractForm.vue -->\n<script setup lang=\"ts\">\nimport { ref } from 'vue'\n\nconst emit = defineEmits<{ save: [payload: { title: string }] }>()\n\nconst title = ref('')\nconst error = ref('')\n\nfunction onSubmit() {\n  if (title.value.trim() === '') {\n    error.value = '契約名を入力してください'\n    return\n  }\n  error.value = ''\n  emit('save', { title: title.value })\n}\n</script>\n\n<template>\n  <form @submit.prevent=\"onSubmit\">\n    <label>契約名 <input v-model=\"title\" name=\"title\" /></label>\n    <p v-if=\"error\" role=\"alert\">{{ error }}</p>\n    <button type=\"submit\">保存</button>\n  </form>\n</template>\n```\n\n```ts\n// test/unit/ContractForm.spec.ts\nimport { mount } from '@vue/test-utils'\nimport { expect, it } from 'vitest'\nimport ContractForm from '../../app/components/ContractForm.vue'\n\nit('契約名を入力して送信すると、save を発行する', async () => {\n  const wrapper = mount(ContractForm)\n\n  await wrapper.find('input[name=\"title\"]').setValue('業務委託契約')\n  await wrapper.find('form').trigger('submit')\n\n  expect(wrapper.emitted('save')).toEqual([[{ title: '業務委託契約' }]])\n})\n\nit('契約名が空なら、エラーを表示して save を発行しない', async () => {\n  const wrapper = mount(ContractForm)\n\n  await wrapper.find('form').trigger('submit')\n\n  expect(wrapper.find('[role=\"alert\"]').text()).toBe('契約名を入力してください')\n  expect(wrapper.emitted('save')).toBeUndefined()\n})\n```\n\n- **`mount`** は、コンポーネントを子まで含めて描画し、操作や確認に使う wrapper を返します。props は `mount(ContractRow, { props: { title: '業務委託契約' } })` のように渡します。\n- **`setValue`** は入力欄に値を入れ、`v-model` が反応するイベントも発火します。**`trigger`** は `submit` や `click` などのイベントを発火します。\n- **`emitted('save')`** は、発行されたイベントの記録です。「発行1回ごとの引数の配列」が並ぶので、1回だけ発行された結果は `[[{ title: '業務委託契約' }]]` と二重の配列になります。一度も発行されていなければ `undefined` です。\n\n### await が必要な理由\n\nVue は、状態が変わってもすぐには DOM を書き換えず、変更をまとめて非同期で更新します。`setValue` と `trigger` は、その更新を待つための Promise を返します。\n\n```ts bad\nwrapper.find('form').trigger('submit')\n// error は変わっているが、DOM はまだ更新されていないので失敗する\nexpect(wrapper.find('[role=\"alert\"]').exists()).toBe(true)\n```\n\n```ts good\nawait wrapper.find('form').trigger('submit')\nexpect(wrapper.find('[role=\"alert\"]').exists()).toBe(true)\n```\n\n`await` を付けて待てるのは、Vue の DOM の更新までです。コンポーネントの中で API を呼ぶなど、ほかの非同期処理もあるときは、Vue Test Utils の `flushPromises()` を `await` して、解決済みの Promise の処理を終わらせます。\n\n> [!TIP]\n> テストでは、`wrapper.vm` で内部の変数や関数に触るより、画面に出る文字と発行されるイベントを確かめます。内部の変数名を変えただけで壊れるテストは、リファクタリングの邪魔になります。\n\n## Nuxt のテスト: Nuxt の環境で動かす\n\n契約フォームは、`ref` を `vue` から import していて Nuxt の機能も使っていないので、Vue Test Utils だけで確かめられました。一方、`ContractList` は `useFetch` や自動インポートに頼っています。自動インポートは Nuxt のビルドの仕組みなので、ただの Vitest では `useContractFilterStore` も `useFetch` も定義されていません。しかも `ContractList` は async な setup を持つので、`mount` しただけではエラーも出ず、`Suspense` がないという警告とともに、何も描画されないまま終わります。\n\nこうしたコンポーネントには、`@nuxt/test-utils` が用意する **Nuxt の環境**を使います。テストのファイルを置き場所で分け、環境を使い分けます。\n\n```ts\n// vitest.config.ts\nimport { defineVitestProject } from '@nuxt/test-utils/config'\nimport vue from '@vitejs/plugin-vue'\nimport { defineConfig } from 'vitest/config'\n\nexport default defineConfig({\n  test: {\n    projects: [\n      {\n        plugins: [vue()],\n        test: {\n          name: 'unit',\n          include: ['test/unit/*.spec.ts'],\n          environment: 'happy-dom',\n        },\n      },\n      await defineVitestProject({\n        test: {\n          name: 'nuxt',\n          include: ['test/nuxt/*.spec.ts'],\n          environment: 'nuxt',\n        },\n      }),\n    ],\n  },\n})\n```\n\nNuxt の環境は、テストの前に Nuxt のアプリを起動するぶん重くなります。Nuxt に頼らないものは、unit 側で確かめます。\n\n### mountSuspended と registerEndpoint\n\n```ts\n// test/nuxt/ContractList.spec.ts\nimport { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'\nimport { expect, it } from 'vitest'\nimport { ContractList } from '#components'\n\nregisterEndpoint('/api/contracts', () => [\n  { id: 1, title: '業務委託契約', status: '締結済み' },\n  { id: 2, title: '秘密保持契約', status: '審査中' },\n])\n\nit('契約名で絞り込める', async () => {\n  const wrapper = await mountSuspended(ContractList)\n  expect(wrapper.findAll('li')).toHaveLength(2)\n\n  await wrapper.find('input').setValue('業務')\n  expect(wrapper.findAll('li').map((li) => li.text())).toEqual(['業務委託契約'])\n})\n```\n\n- **`mountSuspended`** は、`mount` を Nuxt 向けに包んだものです。Nuxt のアプリの文脈で描画し、`await useFetch` のような async な setup が終わるまで待ちます。ただの `mount` では、async な setup を持つコンポーネントは `Suspense` がないため描画されません。\n- **`registerEndpoint`** は、テスト用の API の応答を用意します。`useFetch` は本物のまま動くので、URL の書き間違いや取得後の加工も含めて確かめられます。\n\n### mockNuxtImport\n\n自動インポートされる関数そのものを差し替えるのが `mockNuxtImport` です。ログイン中のユーザーのように、用意が面倒な前提を固定するときに使います。\n\n```ts\nimport { mockNuxtImport } from '@nuxt/test-utils/runtime'\n\nmockNuxtImport('useCurrentUser', () => () => ref('佐藤'))\n```\n\n`mockNuxtImport` は `vi.mock` に変換されてファイルの先頭へ移されるので、**1つのファイルで、同じ名前に対して1回だけ**使えます。テストごとに値を変えたいときは、`vi.hoisted` で作ったモック関数を返すようにし、各テストでその実装を変えます。\n\n差し替える範囲は、できるだけ狭くします。`useFetch` をまるごと差し替えるより、`registerEndpoint` で応答だけを用意するほうが、本物に近いまま確かめられます。\n\n### ストアのテストと createTestingPinia\n\nストアそのものは、コンポーネントなしで単体テストできます。テストごとに新しい Pinia を作り、前のテストの状態が残らないようにします。\n\n```ts\n// test/unit/contractFilter.spec.ts\nimport { createPinia, setActivePinia } from 'pinia'\nimport { beforeEach, expect, it } from 'vitest'\nimport { useContractFilterStore } from '../../app/stores/contractFilter'\n\nbeforeEach(() => {\n  setActivePinia(createPinia())\n})\n\nit('clear で条件が初期値に戻る', () => {\n  const store = useContractFilterStore()\n  store.keyword = '業務'\n  expect(store.hasFilter).toBe(true)\n\n  store.clear()\n  expect(store.hasFilter).toBe(false)\n})\n```\n\nこのテストが Nuxt の環境なしで動くのは、ストアのファイルで `defineStore` と `ref` を明示的に import しているからです。自動インポートに頼ると `defineStore is not defined` になります。\n\nストアを**使うコンポーネント**のテストでは、`@pinia/testing` の `createTestingPinia` が役に立ちます。次は、押すと `filter.clear()` を呼ぶ `ClearFilterButton` のテストです。\n\n```ts\n// test/nuxt/ClearFilterButton.spec.ts\nimport { mountSuspended } from '@nuxt/test-utils/runtime'\nimport { createTestingPinia } from '@pinia/testing'\nimport { expect, it, vi } from 'vitest'\nimport { ClearFilterButton } from '#components'\n\nit('ボタンを押すと clear を呼ぶ', async () => {\n  const wrapper = await mountSuspended(ClearFilterButton, {\n    global: {\n      plugins: [\n        createTestingPinia({\n          createSpy: vi.fn,\n          initialState: { contractFilter: { keyword: '業務' } },\n        }),\n      ],\n    },\n  })\n  const filter = useContractFilterStore()\n\n  await wrapper.find('button').trigger('click')\n\n  expect(filter.clear).toHaveBeenCalledTimes(1)\n  // action はスタブなので、中身は実行されていない\n  expect(filter.keyword).toBe('業務')\n})\n```\n\n- **既定では action がスタブになります**。呼び出しは記録されますが、中身は実行されません。コンポーネントのテストでは「正しい action を呼んだか」までを確かめ、action の中身はストアの単体テストに任せる、という分け方です。\n- 中身も実行したいときは **`stubActions: false`** を指定します。この場合も呼び出しは記録されます。\n- **`createSpy: vi.fn`** は、`globals: true` にしていない Vitest で必要です。渡さないとエラーになります。\n\n> [!NOTE]\n> Nuxt の環境では、もともと Nuxt のアプリが Pinia を持っているので、上のテストでは「App already provides property with key \"Symbol(pinia)\"」という警告が出ます。テスト用の Pinia で上書きしたという知らせで、テストは意図どおりに動きます。\n\n> [!WARNING]\n> Nuxt の環境では、1つのファイルのテストが同じ Nuxt のアプリを共有します。`createTestingPinia` を使わないと、前のテストで変えたストアの状態が次のテストに残ります。各テストの最初に `store.$patch()` などで必要な状態を決め、実行の順番に頼らないようにします。\n\n## Storybook for Vue / Nuxt\n\n**Storybook** は、コンポーネントをアプリから切り離して、状態ごとに表示するカタログです。「エラーが出ている契約フォーム」を見るために、毎回アプリを起動してログインし、空のまま送信する必要がなくなります。1つの表示の状態を**ストーリー**と呼び、`ContractForm.stories.ts` のようなファイルに書きます。\n\n### Nuxt での構成\n\nNuxt では、2つのパッケージを使います。\n\n- **`@storybook-vue/nuxt`**: Storybook の中で Nuxt の機能（自動インポート、プラグイン、`useRoute` など）を動かすためのフレームワーク。\n- **`@nuxtjs/storybook`**: Nuxt のモジュール。`nuxt dev` の中で Storybook を動かし、既定では `/_storybook/` で開けるようにします。\n\n```ts\n// .storybook/main.ts\nimport { defineMain } from '@storybook-vue/nuxt/node'\n\nexport default defineMain({\n  stories: ['../app/components/**/*.stories.ts'],\n  addons: ['@storybook/addon-docs', '@storybook/addon-vitest'],\n  framework: '@storybook-vue/nuxt',\n})\n```\n\n```ts\n// .storybook/preview.ts\nimport addonDocs from '@storybook/addon-docs'\nimport { definePreview } from '@storybook-vue/nuxt'\n\nexport default definePreview({\n  addons: [addonDocs()],\n})\n```\n\n### CSF 3 と CSF 4\n\nストーリーの書き方の形式を CSF（Component Story Format）と呼びます。既存のプロジェクトでよく見るのは CSF 3、Storybook 11 のドキュメントが最新の形式として説明しているのは CSF 4 です。同じストーリーを両方で書いてみます。\n\n```ts\n// CSF 3: オブジェクトを書き、型を自分で付ける\nimport type { Meta, StoryObj } from '@storybook-vue/nuxt'\nimport ContractTitleInput from './ContractTitleInput.vue'\n\nconst meta = {\n  component: ContractTitleInput,\n} satisfies Meta<typeof ContractTitleInput>\n\nexport default meta\ntype Story = StoryObj<typeof meta>\n\nexport const Filled: Story = {\n  args: { label: '契約名', modelValue: '業務委託契約' },\n}\n```\n\n```ts\n// CSF 4: definePreview → preview.meta → meta.story の順に組み立てる\nimport preview from '../../.storybook/preview'\nimport ContractTitleInput from './ContractTitleInput.vue'\n\nconst meta = preview.meta({ component: ContractTitleInput })\n\nexport const Filled = meta.story({\n  args: { label: '契約名', modelValue: '業務委託契約' },\n})\n```\n\nCSF 4 では、前の関数の戻り値から次を作るので、型が自動で引き継がれます。`Meta` や `StoryObj` を付ける必要も、`meta` を default export する必要もありません。**CSF 3 のストーリーは Storybook 11 でも動く**ので、急いで全部を書き換えなくてもかまいません。まとめて移すときは `npx storybook automigrate csf-factories` が使えます。\n\n### args と v-model\n\n**args** は、コンポーネントに渡す props やイベントの受け手です。Storybook の画面（Controls）から値を変えて、表示の変化を試せます。\n\n`v-model` を使うコンポーネントには注意が必要です。`v-model` は `modelValue` という props と `update:modelValue` というイベントの組み合わせで、値を書き換えるのは親の役目でした。args だけのストーリーには、その親がいません。コンポーネントが `update:modelValue` を発行しても、args の `modelValue` は変わりません。\n\n入力が反映される様子まで見せたいときは、`render` の中で `ref` を作り、ストーリーに親の役割を持たせます。\n\n```ts\nimport { ref } from 'vue'\n\nexport const WithVModel = meta.story({\n  args: { label: '契約名', modelValue: '業務委託契約' },\n  render: (args) => ({\n    components: { ContractTitleInput },\n    setup() {\n      const title = ref(args.modelValue)\n      return { args, title }\n    },\n    template: `\n      <ContractTitleInput v-bind=\"args\" v-model=\"title\" />\n      <p>入力中: {{ title }}</p>\n    `,\n  }),\n})\n```\n\nこの例の `title` は、最初に `modelValue` の値を写しただけの ref です。そのため、Controls で `modelValue` を変えても入力欄には反映されません。Controls で値を試すストーリーと、入力の動きを見せるストーリーは分けておくと分かりやすくなります。\n\n### ストーリーをテストとして動かす\n\nストーリーに `play` 関数を書くと、表示したあとの操作と確認も加えられます。\n\n```ts\n// app/components/ContractForm.stories.ts\nimport { expect, fn } from 'storybook/test'\nimport preview from '../../.storybook/preview'\nimport ContractForm from './ContractForm.vue'\n\nconst meta = preview.meta({\n  component: ContractForm,\n  args: { onSave: fn() },\n})\n\nexport const ShowsError = meta.story({\n  play: async ({ canvas, userEvent, args }) => {\n    await userEvent.click(canvas.getByRole('button', { name: '保存' }))\n    await expect(canvas.getByRole('alert')).toHaveTextContent('契約名を入力してください')\n    await expect(args.onSave).not.toHaveBeenCalled()\n  },\n})\n```\n\n`@storybook/addon-vitest` は、こうしたストーリーを Vitest のテストに変換し、**本物のブラウザ**で実行します。`play` のないストーリーも、「エラーなく表示できるか」のテストになります。Vitest の設定では、`test.projects` に次の項目を加えます。\n\n```ts\n// vitest.config.ts（test.projects に加える項目）\nimport { storybookTest } from '@storybook/addon-vitest/vitest-plugin'\nimport { playwright } from '@vitest/browser-playwright'\n\nconst storybookProject = {\n  plugins: [storybookTest({ configDir: '.storybook' })],\n  test: {\n    name: 'storybook',\n    browser: {\n      enabled: true,\n      headless: true,\n      provider: playwright(),\n      instances: [{ browser: 'chromium' as const }],\n    },\n  },\n}\n```\n\n> [!NOTE]\n> Storybook の公式ドキュメントは、addon-vitest を Vite で動くフレームワーク向けと説明していますが、Nuxt 固有の手順は見当たりません。このレッスンの構成は、冒頭の版の組み合わせで実際に動かし、ここに載せたストーリーがテストとして通ることを確かめたものです（ブラウザは、インストール済みの Chrome を使いました）。app/pages のあるプロジェクトで1つのファイルに複数のストーリーを書くと、テストは通っても `NUXT_E1001` というエラーがログに出ることがありました。版を変えるときは、手元でも確かめてください。\n\nVue Test Utils のテストとは、次のように使い分けます。見た目の状態を一覧で残したいものや、本物のブラウザでの操作を確かめたいものはストーリーに、入力の組み合わせを細かく数多く試したいものは Vue Test Utils に向いています。\n\n## まとめ\n\n- 状態は、必要な範囲のうちいちばん狭い場所に置く。離れた画面で共有し、操作もまとめたい状態を Pinia に入れる。\n- setup store では `ref` が状態、`computed` が getter、関数が action になる。状態の `ref` はすべて return する。\n- ストアから状態や getter を分割代入するときは `storeToRefs` を使う。action はそのまま取り出してよい。\n- `@pinia/nuxt` は app/stores の直下を自動インポートし、Pinia をリクエストごとに作る。サーバーのデータは `useFetch`、画面の状態はストアに分け、`computed` で組み合わせる。\n- 細かな条件は単体テストとコンポーネントテスト、重要な流れは E2E テストで確かめる。\n- Vitest 5 では、モックの履歴が各テストの前に消え、`await` を忘れた非同期のアサーションは失敗する。\n- `setValue` と `trigger` は `await` して、DOM の更新を待ってから確かめる。\n- Nuxt の機能に頼るコンポーネントは、Nuxt の環境で `mountSuspended` と `registerEndpoint` を使う。\n- `createTestingPinia` は既定で action をスタブにする。中身も実行するなら `stubActions: false` を指定する。\n- Storybook はコンポーネントの状態のカタログで、CSF 4 は `preview.meta` と `meta.story` で書く。CSF 3 も引き続き動く。`v-model` は `render` の中の `ref` でつなぐ。\n\n## 自分の Nuxt 4 プロジェクトで確かめる3点\n\nこのレッスンでも新しいアプリは作りません。前のレッスンで使った Nuxt 4 のプロジェクトで、次の3点を確かめてください。コードはこのリポジトリではなく、自分の作業用リポジトリに置きます。\n\n1. **storeToRefs の有無**: 同じストアの状態を、そのまま分割代入した変数と `storeToRefs` で取り出した変数の両方で画面に表示します。action で状態を変えたとき、それぞれの表示がどうなるかを比べます。\n2. **createTestingPinia と action**: ストアを使うコンポーネントのテストを1つ書き、ボタンを押したあとのストアの状態を、`stubActions` を指定しない場合と `false` にした場合で比べます。action が呼ばれた回数の記録が、どちらの場合も残ることも確かめます。\n3. **ストーリーを Vitest で動かす**: コンポーネントのストーリーを1つ書き、`@storybook/addon-vitest` でテストとして実行します。`play` の中の期待する文字をわざと間違え、テストが失敗することも確かめます。\n",
     },
     {
       domain: 'frontend',
@@ -1248,6 +1395,141 @@ export const bundledContent = {
       answerIndex: 1,
       explanation:
         'Nuxt 4 では、useFetch と useAsyncData の data と error の既定値が null から undefined に変わりました。そのため、取得が終わっていないとき（lazy を true にした場合や、server を false にした場合）や取得に失敗したとき、data は undefined のままで、`data !== null` は true になり、値のない詳細を表示しようとしてしまいます。`data.value === null` のように null と比べている箇所は見直し、status を見て判定するのが確実です。ファイル名の動的ルートと useRoute().params、useState、NuxtLink の基本的な使い方は Nuxt 4 でも変わりません。ほかにも、同じキーのデータ取得が状態を共有するようになったこと、data が shallowRef になったこと、pending が status と揃ったことなど、データ取得まわりに変更が集まっています。',
+    },
+    {
+      id: 'frontend-nuxt-02-q1',
+      type: 'mcq',
+      prompt:
+        '契約管理のアプリで、(ア) 契約の行コンポーネントが表示する契約名、(イ) 一覧・検索ダイアログ・ヘッダーの3か所で読み書きし、「条件をクリア」などの操作も持つ絞り込み条件、の2つの置き場所を決めます。組み合わせとして最も適切なものはどれですか？',
+      choices: [
+        'どちらも Pinia のストアに置く。状態はすべてストアに集めるほど、データの流れが追いやすくなる',
+        '(ア) は useState、(イ) は composable の中で作る ref。composable は同じ名前で呼べば、どこからでも同じ ref を返す',
+        '(ア) は親から props で渡し、(イ) は Pinia のストアに置く。離れた画面で共有し、変更の処理もまとめたい状態だけをストアに入れる',
+        '(ア) は親から props で渡し、(イ) はモジュールのトップレベルに置いた ref にする。SSR でもリクエストごとに別の ref が作られる',
+      ],
+      answerIndex: 2,
+      explanation:
+        '状態は、必要な範囲のうちいちばん狭い場所に置くのが基本です。行が表示する契約名は親が持つデータなので props で渡せば足ります。離れた複数の画面で共有し、クリアなどの操作も一緒に持つ絞り込み条件は、状態と操作をまとめられる Pinia のストアが向いています。何でもストアに入れると、どのコンポーネントからでも書き換えられる状態が増え、かえって流れを追いにくくなります。composable の中で作る ref は呼び出すたびに新しくなるので、3か所で共有できません。モジュールのトップレベルの ref は、サーバーではすべてのリクエストで共有され、別のユーザーの状態が混ざるおそれがあります。',
+    },
+    {
+      id: 'frontend-nuxt-02-q2',
+      type: 'mcq',
+      prompt:
+        "setup store の useContractFilterStore は、keyword（ref、初期値は空文字）・hasFilter（computed、keyword が空でなければ true）・setKeyword（keyword を書き換える action）を返します。`const store = useContractFilterStore(); const { keyword, setKeyword } = store; const { hasFilter } = storeToRefs(store); setKeyword('業務')` を実行した直後の値として正しいものはどれですか？",
+      choices: [
+        "keyword は '業務'、hasFilter.value は true。ストアは reactive なので、どの取り出し方でも最新の値を追う",
+        'keyword は空文字のまま、hasFilter.value は true。ストアから直接取り出した keyword は、その時点の値のコピーになっている',
+        'keyword は空文字のまま、hasFilter.value は false。action も分割代入するとストアとの結びつきが切れ、ストアの状態は変わらない',
+        'setKeyword の呼び出しでエラーになる。action は storeToRefs で取り出さないと使えない',
+      ],
+      answerIndex: 1,
+      explanation:
+        'ストアは reactive で包まれたオブジェクトなので、プロパティを読むと ref が外れた値が返ります。分割代入した keyword は、取り出した時点の空文字のコピーで、その後の変更を追いません。storeToRefs は状態と getter をそれぞれ ref として取り出すので、hasFilter.value は最新の true になります。action はストアに結び付いたただの関数なので、直接分割代入して呼んでもストアの状態を書き換えます。storeToRefs は action を含まないので、action を storeToRefs から取り出そうとすると undefined になります。',
+    },
+    {
+      id: 'frontend-nuxt-02-q3',
+      type: 'mcq',
+      prompt:
+        'Nuxt 4 のページの script setup で、契約の一覧を表示しようとしています。Pinia との分担を踏まえた実装として最も適切なものはどれですか？',
+      choices: [
+        'ストアに「$fetch で一覧を取得して状態に入れる」action を作り、script setup で `await store.load()` と書く。ストアの状態はペイロードで引き継がれるので、クライアントではリクエストは送られない',
+        'ストアのファイルのトップレベルで $fetch を実行し、結果を ref に入れて export する。1回だけ実行されるので、いちばん効率がよい',
+        '一覧は useFetch で取り、同じ内容を watch でストアにも写しておく。両方に同じデータを持たせると、どちらから読んでも安全になる',
+        '一覧は useFetch で取り、絞り込み条件のような画面の状態をストアに置く。表示する一覧は、2つを組み合わせた computed で作る',
+      ],
+      answerIndex: 3,
+      explanation:
+        'サーバーから取るデータは useFetch に任せると、ペイロードでの引き継ぎ、読み込み中やエラーの状態、key による共有まで面倒を見てくれます。ストアには、クライアント側で作られて複数の画面で共有する状態を置き、表示用の一覧は computed で組み合わせます。ストアの状態がペイロードで引き継がれるのは本当ですが、script setup はハイドレーションでもう一度実行されるので、`await store.load()` と書いただけでは中の $fetch がクライアントでも送られます。action で取得したいときは callOnce で包みます。ファイルのトップレベルに置いた ref は、サーバーですべてのリクエストに共有されてしまいます。同じデータを2か所に持つと、片方だけが更新されて食い違う原因になります。',
+    },
+    {
+      id: 'frontend-nuxt-02-q4',
+      type: 'mcq',
+      prompt:
+        '契約の登録機能で、次の3つを確かめます。(1) 絞り込み条件のストアで、clear を呼ぶとすべての条件が初期値に戻る。(2) 契約フォームで、契約名が空のまま送信するとエラーが表示され、save イベントは発行されない。(3) ログインして契約を登録し、一覧に表示されるまでの流れが、本物のサーバーとブラウザで通る。テストの種類の割り当てとして最も適切なものはどれですか？',
+      choices: [
+        '(1) は単体テスト、(2) はコンポーネントテスト、(3) は E2E テスト',
+        '3つとも E2E テスト。実際の画面で確かめられるなら、単体テストやコンポーネントテストを書く意味はない',
+        '(1) はコンポーネントテスト、(2) は E2E テスト、(3) は単体テスト',
+        '3つともコンポーネントテスト。サーバーの応答をモックすれば、(3) の本物のサーバーとのつながりも確かめられる',
+      ],
+      answerIndex: 0,
+      explanation:
+        'ストアの action は画面がなくても動くロジックなので、単体テストで速く細かく確かめられます。フォームの入力に対する表示とイベントは、コンポーネントを1つ描画すれば確かめられます。複数の画面とサーバーをまたぐ流れは、本物のブラウザとサーバーを動かす E2E テストの役割です。すべてを E2E にすると、遅くなるうえ、失敗したときにどこが原因かを絞り込みにくくなります。E2E は重要な流れに絞り、細かな条件の組み合わせは下の層で確かめます。逆に、サーバーの応答をモックしたテストでは、本物のサーバーとつながるかどうかは分かりません。',
+    },
+    {
+      id: 'frontend-nuxt-02-q5',
+      type: 'mcq',
+      prompt:
+        "契約フォーム ContractForm は、契約名が空のまま送信されると error という ref にメッセージを入れ、テンプレートの `<p v-if=\"error\" role=\"alert\">` に表示します。`it('空なら表示', () => { const wrapper = mount(ContractForm); wrapper.find('form').trigger('submit'); expect(wrapper.find('[role=\"alert\"]').exists()).toBe(true) })` というテストが失敗しました。コンポーネントは正しく動いています。原因と直し方として正しいものはどれですか？",
+      choices: [
+        'trigger はフォームの submit に対応していない。wrapper.vm の onSubmit を直接呼ぶように書き換える',
+        'mount は子要素を描画しないので、p 要素は見つからない。shallowMount に書き換える',
+        'DOM の更新は状態の変更のあとに非同期で行われるのに、それを待たずに確かめている。テストを async にして、trigger の前に await を付ける',
+        "Vitest では要素の有無を exists で確かめられない。wrapper.emitted('alert') で確かめる",
+      ],
+      answerIndex: 2,
+      explanation:
+        'Vue は状態の変更をすぐには DOM に反映せず、まとめて次のタイミングで更新します。trigger を呼んだ直後は、error は変わっていても p 要素はまだ描画されていません。trigger と setValue は DOM の更新を待つ Promise（nextTick）を返すので、await を付ければ更新後の画面を確かめられます。trigger は submit も発火できます。wrapper.vm の関数を直接呼ぶと、フォームの送信と関数がつながっているかを確かめられなくなります。mount は子まで描画するもので、子コンポーネントをスタブに置き換えるのが shallowMount です。exists は Vue Test Utils の機能で Vitest でも使えます。emitted はコンポーネントが発行したイベントの記録なので、表示の確認には使えません。',
+    },
+    {
+      id: 'frontend-nuxt-02-q6',
+      type: 'mcq',
+      prompt:
+        "契約一覧のコンポーネント ContractList は、script setup の中で `await useFetch('/api/contracts')` を使っています。このコンポーネントが一覧を表示することを、サーバーを立てずに確かめるテストとして最も適切なものはどれですか？",
+      choices: [
+        'Vue Test Utils の mount で描画する。Nuxt の環境でなくても、useFetch は自動インポートされるので、そのまま動く',
+        'Nuxt の環境で、registerEndpoint で /api/contracts の応答を用意し、await mountSuspended(ContractList) で描画して、表示された行を確かめる',
+        'Nuxt の環境で Vue Test Utils の mount を使い、描画の直後に行を確かめる。async な setup の完了は mount が待ってくれる',
+        'mockNuxtImport を各テストの it の中で呼び、テストごとに useFetch を別の実装へ差し替える。呼んだテストの中でだけ有効になる',
+      ],
+      answerIndex: 1,
+      explanation:
+        'mountSuspended は、Nuxt のアプリの文脈の中でコンポーネントを描画し、async な setup が終わるまで待ちます。registerEndpoint でテスト用の応答を用意すれば、useFetch を本物のまま動かして、取得から表示までを確かめられます。自動インポートは Nuxt のビルドの仕組みなので、Nuxt の環境でない単体テストでは useFetch は定義されていません。Nuxt の環境でも、ただの mount は Suspense で包まないので、async な setup を持つコンポーネントは描画されません。mockNuxtImport は vi.mock に変換されてファイルの先頭へ移されるので、1つのファイルで同じ名前に使えるのは1回だけで、テストの中だけで有効にすることはできません。',
+    },
+    {
+      id: 'frontend-nuxt-02-q7',
+      type: 'mcq',
+      prompt:
+        "「条件をクリア」ボタンは、押すとストアの clear（keyword を空文字に戻す action）を呼びます。テストで `createTestingPinia({ createSpy: vi.fn, initialState: { contractFilter: { keyword: '業務' } } })` を使って描画し、ボタンを押しました。このあとの結果として正しいものはどれですか？（store は同じテスト内で取得した useContractFilterStore()）",
+      choices: [
+        'store.clear は1回呼ばれたと記録され、store.keyword は空文字になる。action は監視されるだけで、中身は必ず実行される',
+        'store.clear の呼び出しは記録されず、store.keyword だけが空文字になる。記録するには vi.spyOn を別に呼ぶ必要がある',
+        'initialState を渡したストアは読み取り専用になるので、ボタンを押した時点でエラーになる',
+        "store.clear は1回呼ばれたと記録されるが、store.keyword は '業務' のまま。中身も実行したければ stubActions に false を指定する",
+      ],
+      answerIndex: 3,
+      explanation:
+        "createTestingPinia は既定で action をスタブ（中身のない関数）に置き換え、呼び出しだけを記録します。そのため toHaveBeenCalledTimes(1) は成功しますが、clear の中身は実行されず、keyword は '業務' のままです。コンポーネントのテストでは「正しい action を呼んだか」までを確かめ、action の中身はストアの単体テストで確かめる、という分け方に向いた既定値です。画面の変化まで確かめたいときは stubActions に false を指定します。その場合も呼び出しは記録されます。initialState は状態の初期値を決めるだけで、読み取り専用にはなりません。createSpy は、Vitest で globals を有効にしていないときに、記録に使う関数を渡すための指定です。",
+    },
+    {
+      id: 'frontend-nuxt-02-q8',
+      type: 'mcq',
+      prompt:
+        "`defineModel<string>()` を使う入力コンポーネントのストーリーを、args に `modelValue: '業務委託契約'` だけを渡して作りました。入力した文字が、親の画面に反映される様子まで見せるストーリーにするには、どうするのが適切ですか？",
+      choices: [
+        'render の中で ref を作り、テンプレートでコンポーネントに v-model でつなぐ。ストーリーが、状態を持つ親の役割を引き受ける',
+        '何もしなくてよい。コンポーネントが update:modelValue を発行すると、Storybook が args の modelValue を自動で書き換える',
+        'args に v-model という名前のキーを作り、初期値を渡す。Storybook がこれを v-model として展開する',
+        'コンポーネント側を、props を受け取らずに内部の ref だけで動くように書き換える。Storybook では v-model を使うコンポーネントを表示できない',
+      ],
+      answerIndex: 0,
+      explanation:
+        'v-model は、modelValue という props と update:modelValue というイベントの組み合わせで、値を書き換えるのは親の役目です。args で渡せるのは props とイベントの受け手なので、args だけのストーリーには値を書き戻す親がいません。render の中で ref を作って v-model でつなげば、ストーリーが親の役割を果たし、入力が反映される様子を見せられます。Storybook は update:modelValue を受けて args を書き換えてはくれません。v-model はテンプレートの構文なので、args のキーにしても展開されません。表示のためにコンポーネントの設計を変える必要もありません。',
+    },
+    {
+      id: 'frontend-nuxt-02-q9',
+      type: 'mcq',
+      prompt:
+        'CSF 3 で書いた多数のストーリーがある Nuxt のプロジェクトで、Storybook 11 を使います。CSF 3 と CSF 4 についての説明として正しいものはどれですか？',
+      choices: [
+        'Storybook 11 では CSF 3 のストーリーは読み込まれないので、上げる前にすべて CSF 4 に書き換える必要がある',
+        'CSF 4 は、definePreview で作った preview から preview.meta、meta.story の順に組み立て、型が引き継がれる。CSF 3 のストーリーも引き続き動くので、少しずつ移せる',
+        'CSF 4 では、meta を default export し、各ストーリーに StoryObj 型を付ける。CSF 3 との違いは、ファイルの拡張子だけである',
+        'CSF 4 の definePreview は、どのフレームワークでも storybook/test から読み込む。Nuxt 専用の読み込み元はない',
+      ],
+      answerIndex: 1,
+      explanation:
+        'CSF 4 は、definePreview、preview.meta、meta.story の順に、前の関数の戻り値から次を作る書き方です。型が順に引き継がれるので、Meta や StoryObj を自分で付けなくても args が型チェックされます。Storybook 11 でも CSF 3 のストーリーは動くので、一度に書き換える必要はなく、変換用のコマンド（csf-factories の automigrate）も用意されています。meta を default export して StoryObj を付けるのは CSF 3 の書き方です。definePreview は使っているフレームワークのパッケージから読み込み、Nuxt では @storybook-vue/nuxt です。storybook/test は expect や fn などのテスト用の道具を読み込む場所です。',
     },
     {
       id: 'frontend-react-01-q1',
