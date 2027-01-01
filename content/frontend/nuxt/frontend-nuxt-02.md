@@ -300,6 +300,8 @@ await store.load()
 await callOnce('contracts', () => store.load())
 ```
 
+`callOnce` は、既定では同じキーの処理を一度しか実行しません。画面を移動して戻ってきたときにも取り直したいなら、第3引数に `{ mode: 'navigation' }` を渡します。
+
 ## テストの全体像: 単体・コンポーネント・E2E
 
 自動テストは、確かめる範囲で3つに分けられます。
@@ -418,7 +420,7 @@ expect(wrapper.find('[role="alert"]').exists()).toBe(true)
 
 ## Nuxt のテスト: Nuxt の環境で動かす
 
-契約フォームは、`ref` を `vue` から import していて Nuxt の機能も使っていないので、Vue Test Utils だけで確かめられました。一方、`ContractList` は `useFetch` や自動インポートに頼っています。自動インポートは Nuxt のビルドの仕組みなので、ただの Vitest で動かすと `useFetch is not defined` のようなエラーになります。
+契約フォームは、`ref` を `vue` から import していて Nuxt の機能も使っていないので、Vue Test Utils だけで確かめられました。一方、`ContractList` は `useFetch` や自動インポートに頼っています。自動インポートは Nuxt のビルドの仕組みなので、ただの Vitest では `useContractFilterStore` も `useFetch` も定義されていません。しかも `ContractList` は async な setup を持つので、`mount` しただけではエラーも出ず、`Suspense` がないという警告とともに、何も描画されないまま終わります。
 
 こうしたコンポーネントには、`@nuxt/test-utils` が用意する **Nuxt の環境**を使います。テストのファイルを置き場所で分け、環境を使い分けます。
 
@@ -592,7 +594,7 @@ export default definePreview({
 
 ### CSF 3 と CSF 4
 
-ストーリーの書き方の形式を CSF（Component Story Format）と呼びます。既存のプロジェクトでよく見るのは CSF 3、Storybook 11 のドキュメントが標準としているのは CSF 4 です。同じストーリーを両方で書いてみます。
+ストーリーの書き方の形式を CSF（Component Story Format）と呼びます。既存のプロジェクトでよく見るのは CSF 3、Storybook 11 のドキュメントが最新の形式として説明しているのは CSF 4 です。同じストーリーを両方で書いてみます。
 
 ```ts
 // CSF 3: オブジェクトを書き、型を自分で付ける
@@ -652,6 +654,8 @@ export const WithVModel = meta.story({
 })
 ```
 
+この例の `title` は、最初に `modelValue` の値を写しただけの ref です。そのため、Controls で `modelValue` を変えても入力欄には反映されません。Controls で値を試すストーリーと、入力の動きを見せるストーリーは分けておくと分かりやすくなります。
+
 ### ストーリーをテストとして動かす
 
 ストーリーに `play` 関数を書くと、表示したあとの操作と確認も加えられます。
@@ -698,7 +702,7 @@ const storybookProject = {
 ```
 
 > [!NOTE]
-> Storybook の公式ドキュメントは、addon-vitest を Vite で動くフレームワーク向けと説明していますが、Nuxt 固有の手順は見当たりません。このレッスンの構成は、冒頭の版の組み合わせで実際に動かし、ここに載せたストーリーがテストとして通ることを確かめたものです。版を変えるときは、手元でも確かめてください。
+> Storybook の公式ドキュメントは、addon-vitest を Vite で動くフレームワーク向けと説明していますが、Nuxt 固有の手順は見当たりません。このレッスンの構成は、冒頭の版の組み合わせで実際に動かし、ここに載せたストーリーがテストとして通ることを確かめたものです（ブラウザは、インストール済みの Chrome を使いました）。app/pages のあるプロジェクトで1つのファイルに複数のストーリーを書くと、テストは通っても `NUXT_E1001` というエラーがログに出ることがありました。版を変えるときは、手元でも確かめてください。
 
 Vue Test Utils のテストとは、次のように使い分けます。見た目の状態を一覧で残したいものや、本物のブラウザでの操作を確かめたいものはストーリーに、入力の組み合わせを細かく数多く試したいものは Vue Test Utils に向いています。
 
